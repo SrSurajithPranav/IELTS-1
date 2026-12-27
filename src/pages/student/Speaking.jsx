@@ -93,6 +93,10 @@ export default function SpeakingPage() {
     setAnalysis(null);
     try {
       const res = await aiAPI.analyzeSpeaking(transcript);
+      if (!res?.transcript_checks_available) {
+        notifyError('The backend is still serving the old Speaking analysis. Restart Flask from the IELTS project folder, then try again.');
+        return;
+      }
       setAnalysis(res);
       pushMistakeMemory(['speaking fluency', 'speaking pronunciation', ...(res?.analysis?.suggestions || [])]);
     } catch (e) {

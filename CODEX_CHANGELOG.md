@@ -145,3 +145,4 @@ This second, non-overwriting snapshot contains 227 files, verified by relative p
 - Removed synthetic 0–100 Fluency, Lexical Resource, and Grammar values. The previous formulas mapped word count and unique-word ratio to confident-looking scores without measuring IELTS criteria.
 - The transcript endpoint now reports word/sentence counts and a unique-word ratio as descriptive statistics; it includes grammar findings only when the external language checker returns specific findings.
 - The UI labels these outputs as transcript checks, explains which speaking criteria cannot be assessed from text, and no longer presents generic advice as detected feedback.
+- The Speaking UI rejects legacy response payloads from a Flask process that has not reloaded the new endpoint, and asks the student to restart the backend rather than showing the old scores or boilerplate suggestions.

@@ -1097,6 +1097,9 @@ const SpeakingPage = ({ user }) => {
       if (result?.error) {
         setAnalysisError(result.error);
         setAnalysis(null);
+      } else if (!result?.transcript_checks_available) {
+        setAnalysis(null);
+        setAnalysisError("The backend is still serving the old Speaking analysis. Restart Flask from the IELTS project folder, then try again.");
       } else {
         setAnalysis(result);
         if (result?.analysis?.suggestions?.length) pushMistakeMemory(result.analysis.suggestions);
@@ -1119,6 +1122,8 @@ const SpeakingPage = ({ user }) => {
       });
       if (result?.error) {
         setAnalysisError(result.error);
+      } else if (!result?.transcript_checks_available) {
+        setAnalysisError("The backend is still serving the old Speaking analysis. Restart Flask from the IELTS project folder, then try again.");
       } else {
         setTranscript(result.transcript || "");
         setAnalysis(result);
