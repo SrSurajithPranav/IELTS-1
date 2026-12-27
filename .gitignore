@@ -1,0 +1,55 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# Flask / local runtime
+instance/
+*.db
+
+# Node / frontend
+node_modules/
+dist/
+
+# Env and local secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Logs and PIDs
+*.log
+*.pid
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Vite temp files
+*.timestamp-*
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Frontend
+node_modules/
+dist/
+
+# Local databases
+instance/*.db
+instance/*.sqlite
+instance/*.sqlite3

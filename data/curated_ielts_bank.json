@@ -1,0 +1,343 @@
+{
+  "metadata": {
+    "source": "IELTSPro Original Curated Practice Bank",
+    "license": "Original educational practice material created for IELTSPro; not official Cambridge or British Council exam papers.",
+    "version": "1.0.0"
+  },
+  "reading": [
+    {
+      "id": "CUR-R1",
+      "module": "Academic",
+      "passage_title": "Cooling Cities: The Science of Urban Heat Islands",
+      "passage_text": "Paragraph A: As global urbanisation accelerates, metropolitan centres consistently record higher ambient temperatures than surrounding rural landscapes, a phenomenon known as the urban heat island (UHI) effect. Conventional asphalt roads and dark bitumen roofs absorb incoming solar radiation throughout the day and release it slowly after sunset, keeping night-time temperatures elevated by up to four degrees Celsius.\n\nParagraph B: Researchers at the Municipal Climate Laboratory compared three mitigation strategies across twelve neighbourhoods. Reflective 'cool' pavements reduced peak surface temperatures by 6°C, while street-level tree canopies lowered pedestrian-level air temperatures by 2.5°C through shading and evapotranspiration. Green roofs—vegetated layers installed atop commercial buildings—combined moderate cooling with stormwater retention, absorbing up to 60% of summer rainfall.\n\nParagraph C: However, Dr. Elena Vance, lead urban climatologist on the study, cautions against treating any single intervention as universal. In humid coastal cities, dense tree canopies can trap moisture and slightly reduce night-time wind circulation if planted without corridor planning. Conversely, arid cities benefit most from high-albedo surfaces paired with drought-tolerant native shrubs rather than water-intensive turf.\n\nParagraph D: Economic modelling further reveals that cooling policies succeed fastest when paired with building-code incentives. When municipalities offered property-tax rebates for reflective roofing, commercial adoption tripled within eighteen months, cutting peak afternoon air-conditioning demand across the municipal grid by 11%.",
+      "questions": [
+        {
+          "question_number": 1,
+          "question_type": "true_false_not_given",
+          "prompt": "Urban areas can remain warmer than nearby countryside even after the sun sets.",
+          "options": ["TRUE", "FALSE", "NOT GIVEN"],
+          "answer": "TRUE",
+          "explanation": "Paragraph A states that dark surfaces release absorbed radiation slowly after sunset, keeping night-time temperatures elevated by up to four degrees Celsius."
+        },
+        {
+          "question_number": 2,
+          "question_type": "true_false_not_given",
+          "prompt": "Green roofs were found to be more expensive to maintain than reflective pavements.",
+          "options": ["TRUE", "FALSE", "NOT GIVEN"],
+          "answer": "NOT GIVEN",
+          "explanation": "Paragraph B compares cooling and stormwater retention of green roofs and reflective pavements, but does not mention maintenance costs."
+        },
+        {
+          "question_number": 3,
+          "question_type": "matching_headings",
+          "prompt": "Choose the most suitable heading for Paragraph B.",
+          "options": [
+            "i. Comparing the measurable effects of three cooling methods",
+            "ii. Why rural agriculture suffers from urban expansion",
+            "iii. Financial penalties for high-energy buildings",
+            "iv. Historical origins of asphalt road construction"
+          ],
+          "answer": "i. Comparing the measurable effects of three cooling methods",
+          "explanation": "Paragraph B reports the Municipal Climate Laboratory's comparison of reflective pavements, tree canopies, and green roofs."
+        },
+        {
+          "question_number": 4,
+          "question_type": "matching_information",
+          "prompt": "Which paragraph mentions a potential drawback of planting trees in humid coastal areas?",
+          "options": ["Paragraph A", "Paragraph B", "Paragraph C", "Paragraph D"],
+          "answer": "Paragraph C",
+          "explanation": "Paragraph C notes that dense tree canopies in humid coastal cities can trap moisture and reduce night-time wind circulation."
+        },
+        {
+          "question_number": 5,
+          "question_type": "sentence_completion",
+          "prompt": "Complete the sentence with NO MORE THAN TWO WORDS from the passage: Green roofs help manage heavy rain by increasing stormwater ______.",
+          "answer": "retention",
+          "explanation": "Paragraph B states that green roofs combined moderate cooling with 'stormwater retention'."
+        },
+        {
+          "question_number": 6,
+          "question_type": "short_answer",
+          "prompt": "By what percentage did property-tax rebates help reduce peak afternoon air-conditioning demand? (Write a number and %)",
+          "answer": "11%",
+          "explanation": "Paragraph D states that commercial adoption cut peak afternoon air-conditioning demand by 11%."
+        }
+      ]
+    },
+    {
+      "id": "CUR-R2",
+      "module": "Academic",
+      "passage_title": "From Sundials to Atomic Clocks: Measuring Time",
+      "passage_text": "Paragraph A: Early agricultural societies relied on sundials and water clocks (clepsydrae) to divide daylight into predictable intervals. While sundials offered accuracy on clear afternoons, they failed completely under overcast skies or after dusk. Water clocks solved the nocturnal problem by regulating flow through a narrow orifice, though freezing temperatures and changing water pressure routinely distorted their readings.\n\nParagraph B: The invention of the verge-and-foliot mechanical escapement in thirteenth-century Europe marked a decisive leap. By converting the continuous pull of a descending weight into rhythmic ticks, tower clocks synchronised civic markets and monastic prayers. Yet these early mechanisms still drifted by fifteen minutes per day.\n\nParagraph C: In 1656, Dutch scientist Christiaan Huygens dramatically improved precision by incorporating a swinging pendulum, whose regular period depended on length rather than driving force—reducing daily error to under fifteen seconds. Later, John Harrison's marine chronometer overcame ship motion and temperature swings, enabling navigators to determine longitude at sea.\n\nParagraph D: Modern global navigation and financial networks now depend on caesium and optical atomic clocks, which count natural microwave or light oscillations of atoms. Because these oscillations remain invariant, modern atomic clocks lose less than one second over hundreds of millions of years.",
+      "questions": [
+        {
+          "question_number": 1,
+          "question_type": "multiple_choice",
+          "prompt": "Why were early water clocks unreliable in certain climates?",
+          "options": [
+            "They could not operate indoors",
+            "Freezing temperatures and water pressure changes affected them",
+            "They required direct sunlight to start flowing",
+            "They were too heavy for tower installation"
+          ],
+          "answer": "Freezing temperatures and water pressure changes affected them",
+          "explanation": "Paragraph A explicitly mentions that freezing temperatures and changing water pressure routinely distorted water clock readings."
+        },
+        {
+          "question_number": 2,
+          "question_type": "matching_features",
+          "prompt": "Match the innovator to the achievement: Who solved the challenge of accurate timekeeping aboard moving ships?",
+          "options": ["Christiaan Huygens", "John Harrison", "Thirteenth-century European clockmakers", "Modern optical physicists"],
+          "answer": "John Harrison",
+          "explanation": "Paragraph C credits John Harrison's marine chronometer with overcoming ship motion and temperature swings to determine longitude."
+        },
+        {
+          "question_number": 3,
+          "question_type": "matching_sentence_endings",
+          "prompt": "Complete the sentence by choosing the correct ending: Christiaan Huygens's pendulum clock reduced daily error because...",
+          "options": [
+            "it used caesium atomic oscillations.",
+            "a pendulum's swing period depends on its length rather than driving force.",
+            "it eliminated the need for any mechanical escapement.",
+            "it was unaffected by ocean waves."
+          ],
+          "answer": "a pendulum's swing period depends on its length rather than driving force.",
+          "explanation": "Paragraph C explains that the pendulum's regular period depended on length rather than driving force."
+        },
+        {
+          "question_number": 4,
+          "question_type": "flow_chart_completion",
+          "prompt": "Flow-chart step: Descending weight -> Verge-and-foliot ______ -> Rhythmic ticks in tower clocks. (ONE WORD)",
+          "answer": "escapement",
+          "explanation": "Paragraph B describes the 'verge-and-foliot mechanical escapement' converting the pull of a descending weight into rhythmic ticks."
+        },
+        {
+          "question_number": 5,
+          "question_type": "summary_completion",
+          "prompt": "Summary completion (ONE WORD): Atomic clocks achieve extraordinary accuracy by counting invariant microwave or light ______ of atoms.",
+          "answer": "oscillations",
+          "explanation": "Paragraph D states atomic clocks 'count natural microwave or light oscillations of atoms'."
+        }
+      ]
+    },
+    {
+      "id": "CUR-R3",
+      "module": "Academic",
+      "passage_title": "Bilingual Brains and Executive Control",
+      "passage_text": "For decades, educators worried that raising children with two languages might confuse developing minds and delay academic progress. Modern neuroimaging has overturned that assumption. When a bilingual speaker uses one language, the other language does not switch off; instead, both lexical systems remain simultaneously active in the cortex. Selecting the intended word therefore requires continuous inhibition of the competing vocabulary.\n\nCognitive psychologist Dr. Maya Lin argues that this constant mental juggling strengthens the brain's executive control network—the prefrontal system responsible for task switching, selective attention, and ignoring irrelevant distractions. Critics, however, point out that laboratory advantages in reaction-time tests are often modest and may reflect socioeconomic or educational differences rather than bilingualism alone. Even so, longitudinal studies consistently confirm that bilingual children reach core vocabulary milestones at the same combined rate as monolingual peers while gaining lasting cultural and communicative flexibility.",
+      "questions": [
+        {
+          "question_number": 1,
+          "question_type": "yes_no_not_given",
+          "prompt": "Do the views of modern neuroscientists agree that raising children with two languages causes lasting academic delays?",
+          "options": ["YES", "NO", "NOT GIVEN"],
+          "answer": "NO",
+          "explanation": "The passage states that modern neuroimaging has overturned the assumption that bilingualism delays academic progress."
+        },
+        {
+          "question_number": 2,
+          "question_type": "yes_no_not_given",
+          "prompt": "Does Dr. Maya Lin believe bilingualism exercises the brain's executive control network?",
+          "options": ["YES", "NO", "NOT GIVEN"],
+          "answer": "YES",
+          "explanation": "Dr. Maya Lin argues that constant mental juggling strengthens the brain's executive control network."
+        },
+        {
+          "question_number": 3,
+          "question_type": "note_completion",
+          "prompt": "Note completion (ONE WORD): Selecting a word in one language requires continuous ______ of the competing vocabulary.",
+          "answer": "inhibition",
+          "explanation": "Paragraph 1 states selecting the intended word requires 'continuous inhibition of the competing vocabulary'."
+        },
+        {
+          "question_number": 4,
+          "question_type": "table_completion",
+          "prompt": "Table completion — Critics' Concern (ONE WORD): Laboratory advantages in reaction-time tests are often ______ and may reflect socioeconomic factors.",
+          "answer": "modest",
+          "explanation": "Paragraph 2 notes critics point out that laboratory advantages are often 'modest'."
+        }
+      ]
+    }
+  ],
+  "listening": [
+    {
+      "id": "CUR-L1",
+      "section": 1,
+      "context_type": "Everyday Dialogue — Sports Centre Membership",
+      "scenario": "A prospective member speaks with a receptionist about joining the Riverside Sports Centre.",
+      "transcript": "Receptionist: Good morning, Riverside Sports Centre. How can I help you today?\nCaller: Hi, I'd like to sign up for the off-peak swimming membership.\nReceptionist: Certainly. Let me take a few details. What's your surname?\nCaller: It's Patel, P-A-T-E-L. And my first name is Rohan.\nReceptionist: Thanks, Rohan. Off-peak access runs from 6:30 a.m. until 4:00 p.m. on weekdays, and costs 38 pounds per month. Would you like to include the weekend sauna pass for an extra 7 pounds?\nCaller: No thanks, just the standard off-peak swimming. Do I need to bring a padlock for the lockers?\nReceptionist: No, our lockers use a refundable one-pound coin, or you can tap a membership wristband. Our induction session is this Thursday at 10:15 a.m. in Studio B.\nCaller: Thursday at 10:15 works great. What's the postcode for the car park?\nReceptionist: It's RS4 8PL. Just validate your ticket at reception for two hours of free parking.",
+      "questions": [
+        {
+          "question_number": 1,
+          "question_type": "note_completion",
+          "prompt": "Membership type requested: ______ swimming membership (ONE WORD)",
+          "answer": "off-peak",
+          "explanation": "The caller asks to sign up for the 'off-peak' swimming membership."
+        },
+        {
+          "question_number": 2,
+          "question_type": "short_answer",
+          "prompt": "What is the monthly fee for the selected membership (in pounds)?",
+          "answer": "38",
+          "explanation": "The receptionist states off-peak access costs 38 pounds per month."
+        },
+        {
+          "question_number": 3,
+          "question_type": "short_answer",
+          "prompt": "What time is the induction session on Thursday?",
+          "answer": "10:15",
+          "explanation": "The receptionist schedules the induction session for Thursday at 10:15 a.m."
+        },
+        {
+          "question_number": 4,
+          "question_type": "short_answer",
+          "prompt": "Write the postcode for the sports centre car park.",
+          "answer": "RS4 8PL",
+          "explanation": "The receptionist gives the postcode as RS4 8PL."
+        }
+      ]
+    },
+    {
+      "id": "CUR-L2",
+      "section": 2,
+      "context_type": "Public Monologue — Botanical Garden Tour",
+      "scenario": "A guide welcomes visitors to the Kewley Conservatory and outlines the morning schedule.",
+      "transcript": "Welcome everyone to the Kewley Botanical Conservatory. Before we step into the Tropical Glasshouse, please note a few practical points. First, photography for personal use is welcome, but tripods are not permitted on the narrow boardwalks. Second, the Café Pavilion near the lotus pond is currently closed for roof repairs until Friday, so refreshments are available at the East Gate kiosk instead. Our guided orchid talk begins at 11:00 a.m. in the Alpine Wing, where Dr. Nair will explain how high-altitude plants conserve moisture.",
+      "questions": [
+        {
+          "question_number": 1,
+          "question_type": "multiple_choice",
+          "prompt": "Which item is NOT allowed on the conservatory boardwalks?",
+          "options": ["Cameras", "Tripods", "Water bottles", "Backpacks"],
+          "answer": "Tripods",
+          "explanation": "The guide states that tripods are not permitted on the narrow boardwalks."
+        },
+        {
+          "question_number": 2,
+          "question_type": "short_answer",
+          "prompt": "Where can visitors buy refreshments today? (TWO OR THREE WORDS)",
+          "answer": "East Gate kiosk",
+          "explanation": "Refreshments are available at the East Gate kiosk while the Café Pavilion is closed."
+        }
+      ]
+    },
+    {
+      "id": "CUR-L3",
+      "section": 3,
+      "context_type": "Academic Discussion — Dissertation Fieldwork",
+      "scenario": "Two university students, Liam and Priya, discuss their ecology fieldwork data with their tutor.",
+      "transcript": "Priya: Liam, did you finish checking the soil moisture sensors from the north meadow?\nLiam: Yes, three of the twelve sensors lost battery power during the frost, so we should exclude those readings from our statistical average.\nPriya: Good catch. Also, Dr. Gomez suggested comparing our spring nitrogen levels with last autumn's baseline rather than relying only on textbook figures.\nLiam: Agreed. That will make our methodology section much stronger, especially if we include the calibration table in Appendix B.",
+      "questions": [
+        {
+          "question_number": 1,
+          "question_type": "multiple_choice",
+          "prompt": "Why will Liam and Priya exclude three sensor readings?",
+          "options": [
+            "The sensors were stolen",
+            "The sensors lost battery power during the frost",
+            "The north meadow was flooded",
+            "Dr. Gomez lost the spreadsheet"
+          ],
+          "answer": "The sensors lost battery power during the frost",
+          "explanation": "Liam explains that three of the twelve sensors lost battery power during the frost."
+        },
+        {
+          "question_number": 2,
+          "question_type": "note_completion",
+          "prompt": "Where will the calibration table be placed? (TWO WORDS)",
+          "answer": "Appendix B",
+          "explanation": "Liam says they will include the calibration table in Appendix B."
+        }
+      ]
+    },
+    {
+      "id": "CUR-L4",
+      "section": 4,
+      "context_type": "Academic Lecture — Deep-Sea Hydrothermal Vents",
+      "scenario": "A marine biology lecturer explains chemosynthesis around ocean-floor hydrothermal vents.",
+      "transcript": "In today's marine biology lecture, we turn to ecosystems that thrive without sunlight. Along mid-ocean ridges, superheated water rich in hydrogen sulphide erupts from hydrothermal vents at depths exceeding two thousand metres. Instead of photosynthesis, specialised bacteria perform chemosynthesis, converting chemical energy from sulphide compounds into organic nutrients. These microbes form the base of a food web supporting giant tube worms, blind shrimp, and vent crabs.",
+      "questions": [
+        {
+          "question_number": 1,
+          "question_type": "sentence_completion",
+          "prompt": "Vent bacteria produce organic nutrients through a process called ______ (ONE WORD).",
+          "answer": "chemosynthesis",
+          "explanation": "The lecturer states that specialised bacteria perform chemosynthesis instead of photosynthesis."
+        },
+        {
+          "question_number": 2,
+          "question_type": "note_completion",
+          "prompt": "Superheated vent water is rich in hydrogen ______ (ONE WORD).",
+          "answer": "sulphide",
+          "explanation": "The lecture notes the water is rich in hydrogen sulphide."
+        }
+      ]
+    }
+  ],
+  "writing": [
+    {
+      "id": "CUR-W1",
+      "module": "Academic",
+      "task_type": "Task 1 (Academic - Bar Chart)",
+      "question_prompt": "The chart below shows the percentage of households using three different home heating fuels (natural gas, electricity, and solar/heat-pump) in a European country in 2005, 2015, and 2025. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.",
+      "word_target": 150,
+      "time_minutes": 20,
+      "criteria": ["Task Achievement", "Coherence and Cohesion", "Lexical Resource", "Grammatical Range and Accuracy"]
+    },
+    {
+      "id": "CUR-W2",
+      "module": "General Training",
+      "task_type": "Task 1 (General Training - Formal Letter)",
+      "question_prompt": "You recently attended a three-day professional training workshop that was poorly organised. Write a letter to the event coordinator. In your letter: explain why you attended the workshop, describe the specific organisational problems you experienced, and suggest how future workshops should be improved.",
+      "word_target": 150,
+      "time_minutes": 20,
+      "criteria": ["Task Achievement", "Coherence and Cohesion", "Lexical Resource", "Grammatical Range and Accuracy"]
+    },
+    {
+      "id": "CUR-W3",
+      "module": "Both",
+      "task_type": "Task 2 (Essay - Discussion)",
+      "question_prompt": "Some people believe that universities should focus primarily on practical job-ready skills, while others argue that academic institutions should prioritise theoretical knowledge and critical inquiry. Discuss both views and give your own opinion.",
+      "word_target": 250,
+      "time_minutes": 40,
+      "criteria": ["Task Response", "Coherence and Cohesion", "Lexical Resource", "Grammatical Range and Accuracy"]
+    },
+    {
+      "id": "CUR-W4",
+      "module": "Both",
+      "task_type": "Task 2 (Essay - Problem & Solution)",
+      "question_prompt": "In many large cities, traffic congestion and air pollution continue to worsen despite investments in public transport. What are the main causes of this trend, and what measures can governments take to address it?",
+      "word_target": 250,
+      "time_minutes": 40,
+      "criteria": ["Task Response", "Coherence and Cohesion", "Lexical Resource", "Grammatical Range and Accuracy"]
+    }
+  ],
+  "speaking": [
+    {
+      "id": "CUR-S1",
+      "part": 1,
+      "topic": "Daily Routine & Focus",
+      "prompt": "What part of the day do you find it easiest to concentrate on your studies or work, and why?",
+      "follow_ups": ["Has your daily routine changed compared to five years ago?", "Do you prefer quiet environments or background noise when working?"]
+    },
+    {
+      "id": "CUR-S2",
+      "part": 2,
+      "topic": "A Public Space You Enjoy Visiting",
+      "prompt": "Describe a public park, library, or community space in your city that you enjoy visiting.",
+      "bullet_points": [
+        "Where this place is located",
+        "What people usually do there",
+        "How often you visit it",
+        "And explain why you find this space appealing"
+      ]
+    },
+    {
+      "id": "CUR-S3",
+      "part": 3,
+      "topic": "Urban Planning & Community Life",
+      "prompt": "Why do you think accessible public spaces are important for mental well-being in densely populated cities?",
+      "follow_ups": ["Should local governments prioritise green parks over commercial developments?", "How might technology change the way communities use public libraries in the future?"]
+    }
+  ]
+}
