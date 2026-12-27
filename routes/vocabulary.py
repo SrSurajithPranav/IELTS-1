@@ -48,6 +48,18 @@ def patch_word(wid):
     return jsonify(word.to_dict())
 
 
+@vocabulary_bp.route('/<int:wid>', methods=['DELETE'])
+@jwt_required()
+def delete_word(wid):
+    uid = int(get_jwt_identity())
+    word = Vocabulary.query.get(wid)
+    if not word or word.user_id != uid:
+        return jsonify({'error': 'Not found'}), 404
+    db.session.delete(word)
+    db.session.commit()
+    return jsonify({'deleted': wid})
+
+
 @vocabulary_bp.route('/review-due', methods=['GET'])
 @jwt_required()
 def review_due():

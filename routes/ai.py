@@ -177,10 +177,22 @@ def analyze_speaking():
 
     data = request.get_json(silent=True) or {}
     transcript = (data.get('transcript') or '').strip()
-    audio_url = (data.get('audio_url') or '').strip()
+    submission_id = data.get('submission_id')
+    saved = None
+    if submission_id is not None:
+        try:
+            saved = Submission.query.get(int(submission_id))
+        except (TypeError, ValueError):
+            saved = None
+        if not saved or saved.student_id != uid or not saved.file_url:
+            return jsonify({'error': 'Speaking recording not found'}), 404
+        marker = '\n\nServer transcript: '
+        if marker in (saved.content or ''):
+            transcript = saved.content.split(marker, 1)[1].strip()
+    audio_url = (saved.file_url if saved else (data.get('audio_url') or '').strip())
 
     if not transcript and not audio_url:
-        return jsonify({'error': 'transcript or audio_url is required'}), 400
+        return jsonify({'error': 'transcript or a saved recording is required'}), 400
 
     pronunciation_available = False
     stt_meta = {'configured': False, 'mock': False}
@@ -188,6 +200,11 @@ def analyze_speaking():
         transcript_result = speech_to_text(audio_url)
         transcript = transcript_result.get('transcript', '')
         stt_meta = transcript_result
+        if transcript and saved:
+            marker = '\n\nServer transcript: '
+            saved.content = f"{(saved.content or '').split(marker, 1)[0]}{marker}{transcript}"
+            from models.db import db
+            db.session.commit()
         if not transcript:
             return jsonify({
                 'transcript': '',
@@ -197,37 +214,45 @@ def analyze_speaking():
                 'error': stt_meta.get('error') or stt_meta.get('note') or 'Transcription unavailable for audio_url.',
             }), 200 if stt_meta.get('configured') is False else 502
 
-    words = transcript.split()
-    filler_words = ['uh', 'um', 'like', 'you know', 'basically', 'actually']
-    filler_count = sum(transcript.lower().count(filler) for filler in filler_words)
-
+    words = re.findall(r"\b[a-z]+(?:'[a-z]+)?\b", transcript.lower())
+    filler_count = len(re.findall(r"\b(?:uh+|um+|erm+|er)\b", transcript, flags=re.IGNORECASE))
     grammar = check_grammar(transcript)
-    fluency_score = max(30, min(100, 92 - filler_count * 4 - max(len(words) - 160, 0) * 0.2))
-    grammar_score = grammar['grammar_score']
-    lexical_score = round(min(100, 45 + grammar['vocabulary_richness'] * 70), 1)
+    unique_word_ratio = round(len(set(words)) / max(len(words), 1), 2)
+    grammar_issues = grammar['errors'] if grammar['languagetool_available'] else []
+    suggestions = [
+        f"{issue['message']}" + (f" Suggested change: {', '.join(issue['suggestions'])}." if issue['suggestions'] else '')
+        for issue in grammar_issues
+    ]
 
     return jsonify({
         'transcript': transcript,
         'analysis': {
-            'fluency_score': round(fluency_score, 1),
-            'lexical_score': lexical_score,
+            'fluency_score': None,
+            'lexical_score': None,
             'pronunciation_score': None,
-            'grammar_score': grammar_score,
+            'grammar_score': None,
+            'word_count': len(words),
+            'sentence_count': len([s for s in re.split(r'[.!?]+', transcript) if s.strip()]),
+            'unique_word_ratio': unique_word_ratio,
+            'grammar_check_available': grammar['languagetool_available'],
+            'grammar_issue_count': len(grammar_issues) if grammar['languagetool_available'] else None,
+            'grammar_issues': grammar_issues,
             'filler_count': filler_count,
-            'suggestions': grammar['suggestions'],
+            'suggestions': suggestions,
         },
         'criteria': {
-            'fluency_coherence': {'score': round(fluency_score, 1), 'filler_count': filler_count},
-            'lexical_resource': {'score': lexical_score, 'vocabulary_richness': grammar['vocabulary_richness']},
-            'grammatical_range': {'score': grammar_score, 'errors': grammar['errors']},
+            'fluency_coherence': {'score': None, 'available': False, 'reason': 'A text transcript does not contain speech timing, pauses, or delivery needed to assess fluency.'},
+            'lexical_resource': {'score': None, 'available': False, 'unique_word_ratio': unique_word_ratio, 'reason': 'Word variety is shown as a text statistic; it is not an IELTS criterion score.'},
+            'grammatical_range': {'score': None, 'available': False, 'checked_for_language_errors': grammar['languagetool_available'], 'errors': grammar_issues},
             'pronunciation': {'score': None, 'available': False, 'reason': 'Pronunciation scoring requires acoustic phoneme analysis, not transcript-only checks.'},
         },
         'band_estimate': None,
         'is_official_score': False,
-        'evaluation_available': True,
+        'evaluation_available': False,
+        'transcript_checks_available': True,
         'pronunciation_available': pronunciation_available,
         'stt': stt_meta,
-        'notice': 'Transcript-based Fluency, Lexical, and Grammar practice indicators are available. Pronunciation requires audio-capable evaluation.',
+        'notice': 'This result contains transcript statistics and grammar or spelling checks only. No IELTS criterion estimates were generated.',
         'source': 'transcript-check',
     })
 

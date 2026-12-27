@@ -56,7 +56,7 @@ export async function refreshAccessToken() {
         method: 'POST',
         headers: { Authorization: `Bearer ${rt}` },
       });
-      if (!res.ok) {
+      if ([401, 403, 422].includes(res.status)) {
         localStorage.removeItem('jwt_token');
         localStorage.removeItem('refresh_token');
         if (typeof window !== 'undefined') {
@@ -420,6 +420,10 @@ export const vocabularyAPI = {
   addWord: (data) => apiCall('/vocabulary/', { method: 'POST', body: JSON.stringify(data) }),
   practice: (wordId, correct) =>
     apiCall(`/vocabulary/${wordId}/review`, { method: 'POST', body: JSON.stringify({ correct }) }),
+  getAll: () => apiCall('/vocabulary/'),
+  add: (data) => apiCall('/vocabulary/', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id, data) => apiCall(`/vocabulary/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  delete: (id) => apiCall(`/vocabulary/${id}`, { method: 'DELETE' }),
   getDue: () => apiCall('/vocabulary/review-due'),
 };
 

@@ -129,5 +129,19 @@ This second, non-overwriting snapshot contains 227 files, verified by relative p
 - Startup reports only whether OpenRouter, Groq and Gemini keys are present; key contents are never included in that diagnostic.
 - `.gitignore` ignores `.env` and environment-specific `.env.*` files while allowing `.env.example` templates.
 - Added blank provider key fields and configurable provider-order preferences to `.env.example`; documented safe setup in `BACKEND_README.md` and `QUICK_SETUP.md`.
-- Provider-order settings are configuration placeholders only. OpenRouter, Groq and Gemini request adapters/routing are not enabled by this change; existing AI integrations continue to use their current `OPENAI_*` configuration.
+- Provider-order settings are configuration placeholders and do not enable general OpenRouter/Groq/Gemini routing. This later integration adds Groq only for Speaking transcription; other existing AI integrations continue to use their current configuration.
 - No `.env` existed at the project root during this change. No credentials were read, changed, or added, and no live provider calls were made.
+
+## ZIP fix integration
+
+- Added the missing Vocabulary API methods and owner-scoped delete endpoint using the repository's actual `Vocabulary.user_id` model; Vocabulary load failures now remain visible.
+- Session restoration now retains credentials after temporary profile/network errors, while the API layer clears credentials only for definitive refresh-token rejection. Successful login updates the browser URL.
+- Added analysis actions for saved Speaking recordings and persists server transcription with the submission so a later analysis does not need to upload the recording again.
+- Speaking transcription prefers Groq Whisper (`GROQ_API_KEY`, configurable `GROQ_STT_MODEL`) and uses the existing OpenAI Whisper configuration when Groq is unset. Transcription accepts only locally stored uploads or the exact Cloudinary media host; arbitrary URLs are rejected.
+- Automated regression coverage verifies Vocabulary CRUD and ownership, saved Speaking transcription/history analysis, and that external audio URLs are not fetched.
+
+## Speaking transcript feedback correction
+
+- Removed synthetic 0–100 Fluency, Lexical Resource, and Grammar values. The previous formulas mapped word count and unique-word ratio to confident-looking scores without measuring IELTS criteria.
+- The transcript endpoint now reports word/sentence counts and a unique-word ratio as descriptive statistics; it includes grammar findings only when the external language checker returns specific findings.
+- The UI labels these outputs as transcript checks, explains which speaking criteria cannot be assessed from text, and no longer presents generic advice as detected feedback.

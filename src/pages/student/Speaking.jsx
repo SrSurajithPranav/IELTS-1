@@ -111,7 +111,7 @@ export default function SpeakingPage() {
       {/* AI Interviewer */}
       <Card className="fade-up-2" style={{ marginBottom: 16, border: '1px solid var(--accent-glow)', background: 'var(--accent-soft)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
-          <div style={{ fontWeight: 700, fontSize: 15 }}>🤖 AI Interviewer Simulation</div>
+          <div style={{ fontWeight: 700, fontSize: 15 }}>Speaking Prompt Practice</div>
           <div style={{ display: 'flex', gap: 6 }}>
             {['part1', 'part2', 'part3'].map((p) => (
               <Button key={p} size="xs" variant={part === p ? 'primary' : 'outline'} onClick={() => setPart(p)}>
@@ -140,7 +140,8 @@ export default function SpeakingPage() {
 
       {/* AI Analysis */}
       <Card className="fade-up-3" style={{ marginBottom: 16 }}>
-        <div style={{ fontWeight: 700, marginBottom: 10 }}>AI Speaking Coach</div>
+        <div style={{ fontWeight: 700, marginBottom: 10 }}>Speaking Transcript Check</div>
+        <p style={{ color: 'var(--muted)', fontSize: 12, marginBottom: 10 }}>Text statistics and specific grammar or spelling findings only. This does not generate IELTS criterion scores.</p>
         <textarea
           value={transcript}
           onChange={(e) => setTranscript(e.target.value)}
@@ -156,15 +157,17 @@ export default function SpeakingPage() {
         {analysis && (
           <div style={{ marginTop: 16, padding: 16, background: 'var(--bg3)', borderRadius: 12, border: '1px solid var(--border)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12, alignItems: 'center' }}>
-               <div style={{ fontWeight: 700 }}>Transcript Practice Check</div>
-               <Badge label="No official band score" color="warning" />
+               <div style={{ fontWeight: 700 }}>Transcript checks</div>
+               <Badge label="No IELTS scores generated" color="warning" />
             </div>
+            <div style={{ color: 'var(--muted)', fontSize: 12, marginBottom: 12 }}>{analysis.notice}</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 10, marginBottom: 14 }}>
               {[
-                { label: 'Fluency', val: analysis.analysis?.fluency_score },
-                 { label: 'Pronunciation', val: analysis.analysis?.pronunciation_score ?? 'Unavailable' },
-                { label: 'Grammar', val: analysis.analysis?.grammar_score },
-                { label: 'Filler Words', val: analysis.analysis?.filler_count },
+                { label: 'Words', val: analysis.analysis?.word_count },
+                { label: 'Sentences', val: analysis.analysis?.sentence_count },
+                { label: 'Unique word ratio', val: `${Math.round((analysis.analysis?.unique_word_ratio || 0) * 100)}%` },
+                { label: 'Potential um/uh fillers', val: analysis.analysis?.filler_count },
+                { label: 'Grammar checker', val: analysis.analysis?.grammar_check_available ? `${analysis.analysis?.grammar_issue_count} findings` : 'Unavailable' },
               ].map((m, i) => (
                 <div key={i} style={{ background: 'var(--bg2)', borderRadius: 10, padding: '10px 12px', textAlign: 'center' }}>
                   <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--accent)' }}>{m.val}</div>
@@ -172,10 +175,13 @@ export default function SpeakingPage() {
                 </div>
               ))}
             </div>
-            <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Suggestions:</div>
-            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.7, color: 'var(--text)' }}>
-              {(analysis.analysis?.suggestions || []).map((s, i) => <li key={i}>{s}</li>)}
-            </ul>
+            <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>Fluency and pronunciation need audio analysis. Lexical quality and grammatical range are not scored from these statistics.</div>
+            {(analysis.analysis?.suggestions || []).length > 0 ? <>
+              <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Specific language-check findings:</div>
+              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.7, color: 'var(--text)' }}>
+                {analysis.analysis.suggestions.map((s, i) => <li key={i}>{s}</li>)}
+              </ul>
+            </> : <div style={{ color: 'var(--muted)', fontSize: 12 }}>{analysis.analysis?.grammar_check_available ? 'The language checker returned no specific findings.' : 'No correction suggestions were generated because the language checker is unavailable.'}</div>}
           </div>
         )}
       </Card>

@@ -39,7 +39,8 @@ def test_writing_analyze_and_rewrite_honest_fallback(client):
         "In conclusion, governments should invest in sustainable infrastructure."
     )
 
-    with patch('utils.ai_helpers.requests.post', side_effect=OSError('offline')):
+    with patch.dict('os.environ', {'OPENAI_API_KEY': '', 'GROQ_API_KEY': ''}):
+      with patch('utils.ai_helpers.requests.post', side_effect=OSError('offline')):
         res = client.post('/api/ai/writing/analyze', headers=headers, json={
             'text': essay,
             'task_type': 'Task 2',
@@ -66,21 +67,28 @@ def test_writing_analyze_and_rewrite_honest_fallback(client):
 
 def test_speaking_analyze_honest_pronunciation_and_stt(client):
     headers = _headers(client)
-    with patch('utils.ai_helpers.requests.post', side_effect=OSError('offline')):
-        res = client.post('/api/ai/speaking/analyze', headers=headers, json={
-            'transcript': 'I enjoy visiting the city library because it is quiet and helps me focus on my studies.',
-        })
-        assert res.status_code == 200
-        data = res.get_json()
-        assert data['evaluation_available'] is True
-        assert data['pronunciation_available'] is False
-        assert data['analysis']['pronunciation_score'] is None
-        assert data['criteria']['pronunciation']['available'] is False
+    with patch.dict('os.environ', {'OPENAI_API_KEY': '', 'GROQ_API_KEY': ''}):
+        with patch('utils.ai_helpers.requests.post', side_effect=OSError('offline')):
+            res = client.post('/api/ai/speaking/analyze', headers=headers, json={
+                'transcript': 'I enjoy visiting the city library because it is quiet and helps me focus on my studies.',
+            })
+            assert res.status_code == 200
+            data = res.get_json()
+            assert data['evaluation_available'] is False
+            assert data['transcript_checks_available'] is True
+            assert data['pronunciation_available'] is False
+            assert data['analysis']['pronunciation_score'] is None
+            assert data['analysis']['fluency_score'] is None
+            assert data['analysis']['lexical_score'] is None
+            assert data['analysis']['grammar_score'] is None
+            assert data['analysis']['suggestions'] == []
+            assert 'No IELTS criterion estimates' in data['notice']
+            assert data['criteria']['pronunciation']['available'] is False
 
-        # Audio-only without OPENAI_API_KEY honestly reports STT not configured
-        stt_res = client.post('/api/ai/speaking/analyze', headers=headers, json={
-            'audio_url': 'https://example.com/audio.webm',
-        })
-        assert stt_res.status_code == 200
-        assert stt_res.get_json()['evaluation_available'] is False
-        assert stt_res.get_json()['stt']['configured'] is False
+            # Audio-only without a configured provider honestly reports STT unavailable.
+            stt_res = client.post('/api/ai/speaking/analyze', headers=headers, json={
+                'audio_url': '/uploads/audio.webm',
+            })
+            assert stt_res.status_code == 200
+            assert stt_res.get_json()['evaluation_available'] is False
+            assert stt_res.get_json()['stt']['configured'] is False

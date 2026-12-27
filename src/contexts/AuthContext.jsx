@@ -46,8 +46,8 @@ export function AuthProvider({ children }) {
         }
       })
       .catch(() => {
-        localStorage.removeItem('jwt_token');
-        localStorage.removeItem('refresh_token');
+        // Keep credentials on network/server errors. Definitively rejected refresh
+        // credentials are cleared by refreshAccessToken in the API layer.
       })
       .finally(() => setLoading(false));
   }, []);

@@ -79,13 +79,14 @@ CLOUDINARY_API_SECRET=your_api_secret
 # Optional backend-only multi-provider configuration
 OPENROUTER_API_KEY=
 GROQ_API_KEY=
+GROQ_STT_MODEL=whisper-large-v3-turbo
 GEMINI_API_KEY=
 AI_PRIMARY_PROVIDER=openrouter
 AI_FALLBACK_PROVIDER=groq
 AI_TERTIARY_PROVIDER=gemini
 ```
 
-Put real provider keys only in the project-root `.env`; never put them in frontend environment files. Development startup logs whether each provider key is present without logging its value. The provider-order variables document the intended routing preference; they do not enable provider calls until backend provider adapters are configured. Existing Writing and speech-to-text integrations continue to use the `OPENAI_*` variables.
+Put real provider keys only in the project-root `.env`; never put them in frontend environment files. Development startup logs whether each provider key is present without logging its value. The provider-order variables document the intended routing preference; they do not enable provider calls until backend provider adapters are configured. Existing Writing uses `OPENAI_*`. Speaking transcription uses Groq Whisper when `GROQ_API_KEY` is present and otherwise falls back to OpenAI Whisper; set `GROQ_STT_MODEL` to choose its model. Audio transcription accepts locally stored uploads or Cloudinary URLs only.
 
 ### 4. Initialize Database
 

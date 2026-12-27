@@ -1074,7 +1074,7 @@ const SpeakingPage = ({ user }) => {
       setRecordingBlob(null);
       if (created.file_url) {
         try {
-          const stt = await apiCall("/ai/speaking/analyze", { method: "POST", body: JSON.stringify({ audio_url: mediaUrl(created.file_url) }) });
+          const stt = await apiCall("/ai/speaking/analyze", { method: "POST", body: JSON.stringify({ submission_id: created.id }) });
           if (stt?.transcript) setTranscript(stt.transcript);
           if (stt?.analysis) setAnalysis(stt);
           if (stt?.error || !stt?.transcript) setRecordingError(`Recording saved. Transcription unavailable: ${stt?.error || stt?.stt?.note || "Configure the Whisper-compatible service to transcribe audio."}`);
@@ -1099,10 +1099,32 @@ const SpeakingPage = ({ user }) => {
         setAnalysis(null);
       } else {
         setAnalysis(result);
-        pushMistakeMemory(["speaking fluency", "speaking pronunciation", ...((result?.analysis?.suggestions) || [])]);
+        if (result?.analysis?.suggestions?.length) pushMistakeMemory(result.analysis.suggestions);
       }
     } catch (error) {
-      setAnalysisError(error.message || "AI analysis failed.");
+      setAnalysisError(error.message || "Transcript check failed.");
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const analyzeSaved = async (submissionId) => {
+    setAnalysisError("");
+    setAnalysis(null);
+    setAnalyzing(true);
+    try {
+      const result = await apiCall("/ai/speaking/analyze", {
+        method: "POST",
+        body: JSON.stringify({ submission_id: submissionId }),
+      });
+      if (result?.error) {
+        setAnalysisError(result.error);
+      } else {
+        setTranscript(result.transcript || "");
+        setAnalysis(result);
+      }
+    } catch (error) {
+      setAnalysisError(error.message || "Saved recording analysis failed.");
     } finally {
       setAnalyzing(false);
     }
@@ -1115,7 +1137,7 @@ const SpeakingPage = ({ user }) => {
       <SpeakingFollowupPanel />
       <Card className="fade-up-2" style={{ marginBottom: 14, border: "1px solid rgba(20,108,114,.25)", background: "rgba(20,108,114,.06)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-          <div style={{ fontWeight: 700 }}>AI Interviewer Simulation</div>
+          <div style={{ fontWeight: 700 }}>Speaking Prompt Practice</div>
           <div style={{ display: "flex", gap: 8 }}>
             <Btn size="sm" variant={interviewPart === "part1" ? "primary" : "outline"} onClick={() => setInterviewPart("part1")}>Part 1</Btn>
             <Btn size="sm" variant={interviewPart === "part2" ? "primary" : "outline"} onClick={() => setInterviewPart("part2")}>Part 2</Btn>
@@ -1158,6 +1180,7 @@ const SpeakingPage = ({ user }) => {
           )}
           <div style={{ marginTop: 14, display: "flex", gap: 8 }}>
             {s.file_url ? <a href={s.file_url} target="_blank" rel="noreferrer"><Btn size="sm" variant="outline">▶ Play Recording</Btn></a> : null}
+            {s.file_url ? <Btn size="sm" onClick={() => analyzeSaved(s.id)} disabled={analyzing}>{analyzing ? "Analyzing…" : "Analyze recording"}</Btn> : null}
           </div>
         </Card>
       ))}
@@ -1178,8 +1201,8 @@ const SpeakingPage = ({ user }) => {
       </Card>
 
       <Card className="fade-up-3" style={{ marginTop: 16 }}>
-        <div style={{ fontWeight: 600, marginBottom: 10 }}>AI Speaking Check</div>
-        <p style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>Paste a transcript or rough draft and get an instant AI-style breakdown.</p>
+        <div style={{ fontWeight: 600, marginBottom: 10 }}>Speaking Transcript Check</div>
+        <p style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>Paste a transcript to see text statistics and, when the language checker is available, specific grammar or spelling findings. This does not produce IELTS criterion scores.</p>
         <textarea
           value={transcript}
           onChange={(e) => setTranscript(e.target.value)}
@@ -1188,26 +1211,30 @@ const SpeakingPage = ({ user }) => {
           style={{ width: "100%", background: "var(--bg3)", border: "1px solid var(--border)", borderRadius: 10, padding: 14, color: "var(--text)", fontSize: 13, resize: "vertical", outline: "none" }}
         />
         <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
-          <Btn onClick={runAnalysis} disabled={!transcript.trim() || analyzing}>{analyzing ? "Analyzing…" : "Analyze Speaking"}</Btn>
+          <Btn onClick={runAnalysis} disabled={!transcript.trim() || analyzing}>{analyzing ? "Checking…" : "Check Transcript"}</Btn>
         </div>
         {analysisError && <div style={{ marginTop: 10, color: "var(--danger)", fontSize: 12 }}>{analysisError}</div>}
         {analysis && (
           <div style={{ marginTop: 14, padding: 14, background: "var(--bg3)", borderRadius: 10 }}>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 10 }}>
-              <div style={{ fontWeight: 600 }}>Transcript Practice Check</div>
-              <Badge label="No official band score" color="warning" />
+              <div style={{ fontWeight: 600 }}>Transcript checks</div>
+              <Badge label="No IELTS scores generated" color="warning" />
             </div>
+            <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 12 }}>{analysis.notice}</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(120px,1fr))", gap: 10, marginBottom: 10 }}>
-              <div><div style={{ fontSize: 12, color: "var(--muted)" }}>Fluency</div><div style={{ fontWeight: 700 }}>{analysis.analysis.fluency_score}/100</div></div>
-              <div><div style={{ fontSize: 12, color: "var(--muted)" }}>Lexical Resource</div><div style={{ fontWeight: 700 }}>{analysis.analysis.lexical_score}/100</div></div>
-              <div><div style={{ fontSize: 12, color: "var(--muted)" }}>Pronunciation</div><div style={{ fontWeight: 700 }}>{analysis.analysis.pronunciation_score ?? "Unavailable"}</div></div>
-              <div><div style={{ fontSize: 12, color: "var(--muted)" }}>Grammar</div><div style={{ fontWeight: 700 }}>{analysis.analysis.grammar_score}/100</div></div>
-              <div><div style={{ fontSize: 12, color: "var(--muted)" }}>Filler words</div><div style={{ fontWeight: 700 }}>{analysis.analysis.filler_count}</div></div>
+              <div><div style={{ fontSize: 12, color: "var(--muted)" }}>Words</div><div style={{ fontWeight: 700 }}>{analysis.analysis.word_count}</div></div>
+              <div><div style={{ fontSize: 12, color: "var(--muted)" }}>Sentences</div><div style={{ fontWeight: 700 }}>{analysis.analysis.sentence_count}</div></div>
+              <div><div style={{ fontSize: 12, color: "var(--muted)" }}>Unique word ratio</div><div style={{ fontWeight: 700 }}>{Math.round((analysis.analysis.unique_word_ratio || 0) * 100)}%</div><div style={{ fontSize: 10, color: "var(--muted)" }}>Text statistic, not a score</div></div>
+              <div><div style={{ fontSize: 12, color: "var(--muted)" }}>Potential um/uh fillers</div><div style={{ fontWeight: 700 }}>{analysis.analysis.filler_count}</div><div style={{ fontSize: 10, color: "var(--muted)" }}>May miss spoken fillers</div></div>
+              <div><div style={{ fontSize: 12, color: "var(--muted)" }}>Grammar checker</div><div style={{ fontWeight: 700 }}>{analysis.analysis.grammar_check_available ? `${analysis.analysis.grammar_issue_count} findings` : "Unavailable"}</div></div>
             </div>
-            <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 6 }}>Suggestions</div>
-            <ul style={{ margin: 0, paddingLeft: 18, color: "var(--text)", fontSize: 13 }}>
-              {analysis.analysis.suggestions.map((item, index) => <li key={index} style={{ marginBottom: 4 }}>{item}</li>)}
-            </ul>
+            <div style={{ fontSize: 12, color: "var(--muted)" }}>Fluency and pronunciation need audio analysis. Lexical quality and grammatical range are not scored from these statistics.</div>
+            {analysis.analysis.suggestions?.length > 0 ? <>
+              <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 12, marginBottom: 6 }}>Specific language-check findings</div>
+              <ul style={{ margin: 0, paddingLeft: 18, color: "var(--text)", fontSize: 13 }}>
+                {analysis.analysis.suggestions.map((item, index) => <li key={index} style={{ marginBottom: 4 }}>{item}</li>)}
+              </ul>
+            </> : <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 12 }}>{analysis.analysis.grammar_check_available ? "The language checker returned no specific findings." : "No correction suggestions were generated because the language checker is unavailable."}</div>}
           </div>
         )}
       </Card>
@@ -3095,11 +3122,17 @@ export default function App() {
   }, [user]);
 
   const handleLogin = (u) => {
-    setPage(u.role === "admin" ? "admin-home" : "dashboard");
+    const nextPage = u.role === "admin" ? "admin-home" : "dashboard";
+    setPage(nextPage);
+    const nextPath = `/${nextPage}`;
+    window.history.replaceState({}, "", nextPath);
+    setPublicPath(nextPath);
   };
 
   const handleLogout = async () => {
     await logout();
+    window.history.replaceState({}, "", "/sign-in");
+    setPublicPath("/sign-in");
     setPage("dashboard");
   };
 

@@ -89,55 +89,68 @@ def call_llm_json(system_prompt: str, user_prompt: str, timeout: int = 20) -> di
 
 
 def speech_to_text(audio_url: str) -> dict:
-    """Transcribe audio via OpenAI Whisper when configured; otherwise report unconfigured."""
-    api_key, base_url, _ = _openai_config()
-    if not api_key:
-        return {
-            "transcript": "",
-            "confidence": None,
-            "configured": False,
-            "mock": False,
-            "note": "Server-side STT requires OPENAI_API_KEY; client Web Speech API transcript is supported.",
-        }
+    """Transcribe an app-stored recording via Groq, or OpenAI if Groq is unset.
 
-    if not audio_url or not audio_url.startswith(("http://", "https://")):
-        return {
-            "transcript": "",
-            "confidence": None,
-            "configured": True,
-            "mock": False,
-            "note": "Audio URL must be an accessible HTTP(S) resource for server-side transcription.",
-        }
+    Only local upload paths and the exact Cloudinary media host are accepted;
+    arbitrary user-supplied URLs are never fetched (SSRF protection).
+    """
+    from pathlib import Path
+    from urllib.parse import urlparse
+
+    def failure(note, configured=True):
+        return {"transcript": "", "configured": configured, "mock": False, "note": note}
+
+    groq_key = (os.getenv("GROQ_API_KEY") or "").strip()
+    if groq_key:
+        api_key = groq_key
+        base_url = "https://api.groq.com/openai/v1"
+        model = os.getenv("GROQ_STT_MODEL") or "whisper-large-v3-turbo"
+        provider = "groq-whisper"
+    else:
+        api_key, base_url, _ = _openai_config()
+        model = os.getenv("OPENAI_STT_MODEL") or "whisper-1"
+        provider = "openai-whisper"
+    if not api_key:
+        return failure("Transcription requires GROQ_API_KEY or OPENAI_API_KEY in the backend environment.", False)
+    if not audio_url:
+        return failure("A stored audio recording is required.")
 
     try:
-        audio_resp = requests.get(audio_url, timeout=15)
-        audio_resp.raise_for_status()
-        files = {"file": ("speech.webm", audio_resp.content, "audio/webm")}
-        data = {"model": os.getenv("OPENAI_STT_MODEL", "whisper-1")}
+        parsed = urlparse(audio_url)
+        if audio_url.startswith("/uploads/") and not parsed.netloc:
+            upload_root = (Path(__file__).resolve().parent.parent / "uploads").resolve()
+            audio_path = (upload_root / Path(parsed.path).name).resolve()
+            if audio_path.parent != upload_root or not audio_path.is_file():
+                return failure("Stored recording was not found.")
+            audio = audio_path.read_bytes()
+            filename = audio_path.name
+        elif parsed.scheme == "https" and parsed.hostname == "res.cloudinary.com":
+            audio_resp = requests.get(audio_url, timeout=15, allow_redirects=False)
+            audio_resp.raise_for_status()
+            audio = audio_resp.content
+            filename = Path(parsed.path).name or "speech.webm"
+        else:
+            return failure("Only recordings stored by this application can be transcribed.")
+        if len(audio) > 25 * 1024 * 1024:
+            return failure("Recording is larger than 25 MB.")
+        files = {"file": (filename, audio, "application/octet-stream")}
+        data = {"model": model}
         stt_resp = requests.post(
             f"{base_url}/audio/transcriptions",
             headers={"Authorization": f"Bearer {api_key}"},
             files=files,
             data=data,
-            timeout=30,
+            timeout=45,
         )
         stt_resp.raise_for_status()
         transcript = (stt_resp.json().get("text") or "").strip()
-        return {
-            "transcript": transcript,
-            "confidence": None,
-            "configured": True,
-            "mock": False,
-            "provider": "openai-whisper",
-        }
+        if not transcript:
+            return failure("No speech was detected.")
+        return {"transcript": transcript, "configured": True, "mock": False, "provider": provider}
     except Exception as exc:
-        return {
-            "transcript": "",
-            "confidence": None,
-            "configured": True,
-            "mock": False,
-            "error": f"Speech-to-text provider failed: {exc}",
-        }
+        # Provider response details may contain request data; expose only the exception type.
+        return {"transcript": "", "configured": True, "mock": False,
+                "error": f"Speech-to-text provider failed ({type(exc).__name__})."}
 
 
 def check_grammar(text: str) -> dict:

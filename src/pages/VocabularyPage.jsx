@@ -15,8 +15,8 @@ export default function VocabularyPage() {
 
   useEffect(() => {
     vocabularyAPI.getAll()
-      .then((res) => setWords(res || []))
-      .catch(() => setWords([]))
+      .then((res) => setWords(Array.isArray(res) ? res : []))
+      .catch((e) => setError(`Could not load vocabulary: ${e.message}`))
       .finally(() => setLoading(false));
   }, []);
 

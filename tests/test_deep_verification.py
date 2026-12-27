@@ -320,24 +320,81 @@ def test_speaking_recording_upload_and_stt_workflow(app, client):
     assert hist.status_code == 200
     assert len(hist.get_json()) == 1
 
-    # Mocked Whisper STT transcription + speaking evaluation
-    audio_dl = Mock(status_code=200, content=b'WEBM_BYTES')
-    audio_dl.raise_for_status = Mock()
+    # Mocked stored-file Whisper STT transcription + speaking evaluation.
     stt_resp = Mock(status_code=200)
     stt_resp.raise_for_status = Mock()
     stt_resp.json.return_value = {'text': 'I love visiting the central park in my hometown every weekend.'}
 
-    with patch.dict('os.environ', {'OPENAI_API_KEY': 'test-key-placeholder'}):
-        with patch('utils.ai_helpers.requests.get', return_value=audio_dl):
-            with patch('utils.ai_helpers.requests.post', return_value=stt_resp):
-                sp_res = client.post('/api/ai/speaking/analyze', headers=headers, json={
-                    'audio_url': 'https://example.com/test_speaking.webm',
-                })
+    with patch.dict('os.environ', {'OPENAI_API_KEY': 'test-key-placeholder', 'GROQ_API_KEY': ''}):
+        with patch('pathlib.Path.is_file', return_value=True):
+            with patch('pathlib.Path.read_bytes', return_value=b'WEBM_BYTES'):
+                with patch('utils.ai_helpers.requests.post', return_value=stt_resp):
+                    with patch('utils.ai_helpers.requests.get') as external_get:
+                        sp_res = client.post('/api/ai/speaking/analyze', headers=headers, json={
+                            'submission_id': sub_resp.get_json()['id'],
+                        })
+                        external_get.assert_not_called()
     assert sp_res.status_code == 200
     sp_data = sp_res.get_json()
     assert 'central park' in sp_data['transcript']
     assert sp_data['pronunciation_available'] is False
     assert sp_data['analysis']['pronunciation_score'] is None
+
+    # Transcript is persisted and can be analyzed again from saved history without another upload.
+    saved_again = client.post('/api/ai/speaking/analyze', headers=headers, json={
+        'submission_id': sub_resp.get_json()['id'],
+    })
+    assert saved_again.status_code == 200
+    assert saved_again.get_json()['transcript'] == sp_data['transcript']
+
+    # An arbitrary caller-supplied URL must not trigger an outbound fetch.
+    with patch.dict('os.environ', {'OPENAI_API_KEY': 'test-key-placeholder', 'GROQ_API_KEY': ''}):
+        with patch('utils.ai_helpers.requests.get') as external_get:
+            rejected = client.post('/api/ai/speaking/analyze', headers=headers, json={
+                'audio_url': 'https://attacker.example/internal-resource',
+            })
+            external_get.assert_not_called()
+    assert rejected.status_code == 502
+
+
+def test_groq_whisper_uses_configured_model_for_local_audio(app):
+    from utils.ai_helpers import speech_to_text
+
+    response = Mock(status_code=200)
+    response.raise_for_status = Mock()
+    response.json.return_value = {'text': 'A short local audio transcript.'}
+    with patch.dict('os.environ', {
+        'GROQ_API_KEY': 'groq-placeholder',
+        'GROQ_STT_MODEL': 'whisper-large-v3-turbo-test',
+        'OPENAI_API_KEY': '',
+    }):
+        with patch('pathlib.Path.is_file', return_value=True):
+            with patch('pathlib.Path.read_bytes', return_value=b'WEBM_BYTES'):
+                with patch('utils.ai_helpers.requests.post', return_value=response) as provider_call:
+                    result = speech_to_text('/uploads/speaking_test.webm')
+    assert result['provider'] == 'groq-whisper'
+    assert result['transcript'] == 'A short local audio transcript.'
+    assert provider_call.call_args.kwargs['data']['model'] == 'whisper-large-v3-turbo-test'
+    assert provider_call.call_args.args[0] == 'https://api.groq.com/openai/v1/audio/transcriptions'
+
+
+def test_vocabulary_api_methods_and_owner_scoped_delete(app, client):
+    with app.app_context():
+        _mk_user('Vocabulary Owner', 'vocab-owner@test.com', role='student')
+        _mk_user('Another Student', 'vocab-other@test.com', role='student')
+    owner_headers = {'Authorization': f"Bearer {_login(client, 'vocab-owner@test.com')}"}
+    other_headers = {'Authorization': f"Bearer {_login(client, 'vocab-other@test.com')}"}
+
+    created = client.post('/api/vocabulary/', headers=owner_headers, json={
+        'word': 'resilient', 'definition': 'able to recover quickly', 'example': 'The community was resilient.'
+    })
+    assert created.status_code == 201
+    word_id = created.get_json()['id']
+    assert client.get('/api/vocabulary/', headers=owner_headers).get_json()[0]['word'] == 'resilient'
+    assert client.patch(f'/api/vocabulary/{word_id}', headers=owner_headers, json={'mastered': True}).get_json()['mastered'] is True
+    assert client.delete(f'/api/vocabulary/{word_id}', headers=other_headers).status_code == 404
+    assert client.delete(f'/api/vocabulary/{word_id}', headers=owner_headers).status_code == 200
+    assert client.get('/api/vocabulary/', headers=owner_headers).get_json() == []
 
 
 def test_migration_preserves_existing_records_and_blocklist_persists(tmp_path):
