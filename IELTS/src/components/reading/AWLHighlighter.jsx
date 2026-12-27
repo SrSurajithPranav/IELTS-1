@@ -98,19 +98,25 @@ export default function AWLHighlighter() {
             lineHeight: '1.8',
             fontSize: '0.95rem'
           }}>
-            <div dangerouslySetInnerHTML={{
-              __html: analysis.highlighted_passage
-                .replace(/<mark[^>]*>/g, '<mark style="background: #ffd54f; padding: 2px 4px; cursor: pointer; border-radius: 3px;">')
-                .replace(/<\/mark>/g, '</mark>')
-            }}
-            onClick={(e) => {
-              if (e.target.tagName === 'MARK') {
-                const word = e.target.textContent;
-                setSelectedWord({ word: word.trim(), definition: analysis.definitions[word.toLowerCase().trim()] });
-              }
-            }}
-            style={{ cursor: 'pointer' }}
-            />
+            <div>
+              {String(analysis.highlighted_passage || '').split(/(<mark[^>]*>.*?<\/mark>)/gi).map((part, idx) => {
+                const match = part.match(/^<mark[^>]*>(.*?)<\/mark>$/i);
+                if (!match) return <React.Fragment key={idx}>{part}</React.Fragment>;
+                const word = match[1];
+                return (
+                  <mark
+                    key={idx}
+                    onClick={() => setSelectedWord({
+                      word: word.trim(),
+                      definition: analysis.definitions?.[word.toLowerCase().trim()],
+                    })}
+                    style={{ background: '#ffd54f', padding: '2px 4px', cursor: 'pointer', borderRadius: '3px' }}
+                  >
+                    {word}
+                  </mark>
+                );
+              })}
+            </div>
           </div>
 
           {selectedWord && (

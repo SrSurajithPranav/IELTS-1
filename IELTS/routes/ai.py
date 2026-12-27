@@ -3,7 +3,12 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from models.user import User
 from models.submission import Submission
 from models.task import Task
-from utils.ai_helpers import speech_to_text, check_grammar
+from utils.ai_helpers import (
+    speech_to_text,
+    check_grammar,
+    evaluate_writing_rubric,
+    rewrite_writing_draft,
+)
 from collections import Counter
 from datetime import datetime, timedelta
 import re
@@ -76,14 +81,23 @@ def analyze_writing():
     if not text:
         return jsonify({'error': 'text is required'}), 400
 
-    result = check_grammar(text)
+    task_type = (data.get('task_type') or 'Task 2').strip()
+    prompt = (data.get('prompt') or '').strip()
+    rubric = evaluate_writing_rubric(text, task_type=task_type, prompt=prompt)
     return jsonify({
         'transcript': text,
-        'analysis': result,
-        'band_estimate': None,
-        'evaluation_available': False,
-        'notice': 'Language checks are available. An official IELTS band estimate is not configured.',
-        'source': 'language-tool',
+        'analysis': rubric['analysis'],
+        'band_estimate': rubric['estimated_band'],
+        'is_official_score': rubric['is_official_score'],
+        'evaluation_available': rubric['evaluation_available'],
+        'criteria': rubric['criteria'],
+        'grammar_corrections': rubric['grammar_corrections'],
+        'vocabulary_suggestions': rubric['vocabulary_suggestions'],
+        'cohesive_devices_used': rubric['cohesive_devices_used'],
+        'repeated_mistakes': rubric['repeated_mistakes'],
+        'recommendations': rubric['recommendations'],
+        'notice': rubric['disclaimer'],
+        'source': rubric['provider'],
     })
 
 
@@ -99,10 +113,13 @@ def rewrite_writing():
     if not text:
         return jsonify({'error': 'text is required'}), 400
 
-    return jsonify({
-        'error': 'Writing rewrite is unavailable until a configured AI provider is enabled.',
-        'evaluation_available': False,
-    }), 503
+    try:
+        target_band = float(data.get('target_band') or 7.5)
+    except (TypeError, ValueError):
+        target_band = 7.5
+
+    result = rewrite_writing_draft(text, target_band=target_band)
+    return jsonify(result), 200
 
 
 
@@ -166,11 +183,19 @@ def analyze_speaking():
         return jsonify({'error': 'transcript or audio_url is required'}), 400
 
     pronunciation_available = False
+    stt_meta = {'configured': False, 'mock': False}
     if not transcript and audio_url:
         transcript_result = speech_to_text(audio_url)
         transcript = transcript_result.get('transcript', '')
-    else:
-        transcript_result = {'mock': False, 'confidence': None}
+        stt_meta = transcript_result
+        if not transcript:
+            return jsonify({
+                'transcript': '',
+                'evaluation_available': False,
+                'pronunciation_available': False,
+                'stt': stt_meta,
+                'error': stt_meta.get('error') or stt_meta.get('note') or 'Transcription unavailable for audio_url.',
+            }), 200 if stt_meta.get('configured') is False else 502
 
     words = transcript.split()
     filler_words = ['uh', 'um', 'like', 'you know', 'basically', 'actually']
@@ -179,20 +204,30 @@ def analyze_speaking():
     grammar = check_grammar(transcript)
     fluency_score = max(30, min(100, 92 - filler_count * 4 - max(len(words) - 160, 0) * 0.2))
     grammar_score = grammar['grammar_score']
+    lexical_score = round(min(100, 45 + grammar['vocabulary_richness'] * 70), 1)
 
     return jsonify({
         'transcript': transcript,
         'analysis': {
             'fluency_score': round(fluency_score, 1),
+            'lexical_score': lexical_score,
             'pronunciation_score': None,
             'grammar_score': grammar_score,
             'filler_count': filler_count,
             'suggestions': grammar['suggestions'],
         },
+        'criteria': {
+            'fluency_coherence': {'score': round(fluency_score, 1), 'filler_count': filler_count},
+            'lexical_resource': {'score': lexical_score, 'vocabulary_richness': grammar['vocabulary_richness']},
+            'grammatical_range': {'score': grammar_score, 'errors': grammar['errors']},
+            'pronunciation': {'score': None, 'available': False, 'reason': 'Pronunciation scoring requires acoustic phoneme analysis, not transcript-only checks.'},
+        },
         'band_estimate': None,
-        'evaluation_available': False,
+        'is_official_score': False,
+        'evaluation_available': True,
         'pronunciation_available': pronunciation_available,
-        'notice': 'Transcript-based practice indicators are available. Pronunciation and official IELTS band scoring require audio-capable evaluation.',
+        'stt': stt_meta,
+        'notice': 'Transcript-based Fluency, Lexical, and Grammar practice indicators are available. Pronunciation requires audio-capable evaluation.',
         'source': 'transcript-check',
     })
 

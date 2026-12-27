@@ -21,7 +21,9 @@ def _parse(dt):
 def list_slots():
     user = current_user()
     q = BookingSlot.query.filter(BookingSlot.end_time >= local_now() - timedelta(hours=1))
-    if not is_staff(user):
+    if user.role == 'teacher':
+        q = q.filter(BookingSlot.teacher_id == user.id)
+    elif not is_staff(user):
         q = q.filter((BookingSlot.is_booked == False) | (BookingSlot.student_id == user.id))  # noqa: E712
     return jsonify([s.to_dict(user.id) for s in q.order_by(BookingSlot.start_time).all()])
 
@@ -90,10 +92,10 @@ def book_slot(slot_id):
 @bookings_bp.route('/<int:slot_id>', methods=['DELETE'])
 @jwt_required()
 def cancel(slot_id):
-    """Student cancels own booking (slot reopens); teacher deletes the slot."""
+    """Student cancels own booking (slot reopens); owning teacher or admin deletes the slot."""
     user = current_user()
     slot = BookingSlot.query.get_or_404(slot_id)
-    if is_staff(user):
+    if user.role == 'admin' or (user.role == 'teacher' and slot.teacher_id == user.id):
         db.session.delete(slot)
     elif slot.student_id == user.id:
         slot.is_booked, slot.student_id = False, None

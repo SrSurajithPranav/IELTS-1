@@ -4,6 +4,25 @@ import { setupAutoRefresh } from '../utils';
 
 const AuthContext = createContext(null);
 
+function normalizeUser(usr) {
+  if (!usr || !usr.id) return null;
+  return {
+    id: usr.id,
+    name: usr.name,
+    email: usr.email,
+    role: usr.role,
+    streak: usr.streak || 0,
+    score: usr.score || 0,
+    created_at: usr.created_at || null,
+    listening_band: usr.listening_band ?? null,
+    reading_band: usr.reading_band ?? null,
+    writing_band: usr.writing_band ?? null,
+    speaking_band: usr.speaking_band ?? null,
+    zoom_link: usr.zoom_link || '',
+    weak_areas: usr.weak_areas || '',
+  };
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -11,58 +30,68 @@ export function AuthProvider({ children }) {
   // Restore session on mount
   useEffect(() => {
     const token = localStorage.getItem('jwt_token');
-    if (!token) { setLoading(false); return; }
+    const refreshToken = localStorage.getItem('refresh_token');
+    if (!token && !refreshToken) {
+      setLoading(false);
+      return;
+    }
     authAPI.getProfile()
       .then((res) => {
-        if (res && res.id) {
-          setUser({
-            id: res.id,
-            name: res.name,
-            email: res.email,
-            role: res.role,
-            streak: res.streak || 0,
-            score: res.score || 0,
-            zoom_link: res.zoom_link || null,
-            weak_areas: res.weak_areas || [],
-          });
+        const usr = normalizeUser(res?.user || res);
+        if (usr) {
+          setUser(usr);
         } else {
           localStorage.removeItem('jwt_token');
+          localStorage.removeItem('refresh_token');
         }
       })
-      .catch(() => localStorage.removeItem('jwt_token'))
+      .catch(() => {
+        localStorage.removeItem('jwt_token');
+        localStorage.removeItem('refresh_token');
+      })
       .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => setupAutoRefresh(), []);
 
+  useEffect(() => {
+    const handleExpired = () => setUser(null);
+    window.addEventListener('ielts:auth-expired', handleExpired);
+    return () => window.removeEventListener('ielts:auth-expired', handleExpired);
+  }, []);
+
   const login = useCallback(async (email, password) => {
     const res = await authAPI.login(email, password);
-    if (!res || !res.token) throw new Error('Invalid response from server');
-    localStorage.setItem('jwt_token', res.token);
-    if (res.refresh_token) localStorage.setItem('refresh_token', res.refresh_token);
-    const usr = res.user;
-    const u = {
-      id: usr.id,
-      name: usr.name,
-      email: usr.email,
-      role: usr.role,
-      streak: usr.streak || 0,
-      score: usr.score || 0,
-      zoom_link: usr.zoom_link || null,
-      weak_areas: usr.weak_areas || [],
-    };
+    if (!res || !(res.token || res.access_token)) {
+      throw new Error('Invalid response from server');
+    }
+    const token = res.token || res.access_token;
+    localStorage.setItem('jwt_token', token);
+    if (res.refresh_token) {
+      localStorage.setItem('refresh_token', res.refresh_token);
+    }
+    const u = normalizeUser(res.user);
+    if (!u) throw new Error('Invalid user profile in login response');
     setUser(u);
     return u;
   }, []);
 
-  const logout = useCallback(() => {
-    localStorage.removeItem('jwt_token');
-    localStorage.removeItem('refresh_token');
-    setUser(null);
+  const logout = useCallback(async () => {
+    try {
+      if (localStorage.getItem('jwt_token')) {
+        await authAPI.logout();
+      }
+    } catch {
+      // Best-effort server revocation; always clear local credentials.
+    } finally {
+      localStorage.removeItem('jwt_token');
+      localStorage.removeItem('refresh_token');
+      setUser(null);
+    }
   }, []);
 
   const updateUser = useCallback((updates) => {
-    setUser((prev) => prev ? { ...prev, ...updates } : prev);
+    setUser((prev) => (prev ? { ...prev, ...updates } : prev));
   }, []);
 
   return (

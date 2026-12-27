@@ -1,12 +1,21 @@
 from datetime import datetime, timedelta
+import hmac
 import secrets
 import os
 from flask import Blueprint, request, jsonify, current_app
-from flask_jwt_extended import create_access_token, create_refresh_token, jwt_required, get_jwt_identity
+from flask_jwt_extended import (
+    create_access_token,
+    create_refresh_token,
+    decode_token,
+    get_jwt,
+    get_jwt_identity,
+    jwt_required,
+)
 from werkzeug.security import generate_password_hash, check_password_hash
 from models.db import db
 from models.user import User
 from models.login_request import LoginRequest
+from models.token_blocklist import TokenBlocklist
 from utils.emailer import send_email
 
 auth_bp = Blueprint('auth', __name__)
@@ -163,12 +172,64 @@ def login():
     }), 200
 
 
+def _revoke_jti(jti, token_type='access', user_id=None, exp_timestamp=None):
+    if not jti or TokenBlocklist.is_revoked(jti):
+        return
+    expires_at = datetime.utcfromtimestamp(exp_timestamp) if exp_timestamp else None
+    db.session.add(TokenBlocklist(
+        jti=jti,
+        token_type=token_type,
+        user_id=user_id,
+        expires_at=expires_at,
+    ))
+
+
 @auth_bp.route('/refresh', methods=['POST'])
 @jwt_required(refresh=True)
 def refresh():
     uid = get_jwt_identity()
-    access_token = create_access_token(identity=str(uid))
+    try:
+        user = User.query.get(int(uid))
+    except (TypeError, ValueError):
+        user = None
+    if not user:
+        return jsonify({'error': 'Unauthorized'}), 401
+    access_token = create_access_token(identity=str(user.id))
     return jsonify({'token': access_token, 'access_token': access_token}), 200
+
+
+@auth_bp.route('/logout', methods=['POST'])
+@jwt_required(verify_type=False)
+def logout():
+    """Revoke the current JWT and an optional refresh_token supplied in the request body."""
+    jwt_payload = get_jwt()
+    uid = None
+    try:
+        uid = int(get_jwt_identity())
+    except (TypeError, ValueError):
+        pass
+    _revoke_jti(
+        jwt_payload.get('jti'),
+        token_type=jwt_payload.get('type', 'access'),
+        user_id=uid,
+        exp_timestamp=jwt_payload.get('exp'),
+    )
+    data = request.get_json(silent=True) or {}
+    raw_refresh = (data.get('refresh_token') or '').strip()
+    if raw_refresh:
+        try:
+            decoded = decode_token(raw_refresh)
+            if str(decoded.get('sub')) == str(uid):
+                _revoke_jti(
+                    decoded.get('jti'),
+                    token_type=decoded.get('type', 'refresh'),
+                    user_id=uid,
+                    exp_timestamp=decoded.get('exp'),
+                )
+        except Exception:
+            pass
+    db.session.commit()
+    return jsonify({'message': 'Logged out successfully'}), 200
 
 
 @auth_bp.route('/approve/<token>', methods=['GET'])
@@ -216,7 +277,7 @@ def setup_promote():
     expected = os.getenv('ADMIN_SETUP_TOKEN')
     if not expected:
         return jsonify({'error': 'Setup token not configured on server'}), 503
-    if not token or token != expected:
+    if not token or not hmac.compare_digest(str(token), str(expected)):
         return jsonify({'error': 'Invalid setup token'}), 401
 
     data = request.get_json() or {}

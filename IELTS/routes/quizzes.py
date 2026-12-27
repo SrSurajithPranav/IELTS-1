@@ -53,46 +53,15 @@ CATEGORY_SYNONYMS = {
     "mock_ielts": "mock_ielts",
 }
 
-BANK_PATH = Path(__file__).resolve().parents[1] / "src" / "ielts_massive_training_bank.json"
+from utils.content_validator import GARBAGE_RE as _GARBAGE_RE, validate_mcq_item
 
-# Regex that matches strings containing AI-generated metadata leaked into the
-# training bank — questions with these patterns are garbage and must be skipped.
-_GARBAGE_RE = re.compile(
-    r'analysis phase \d+'
-    r'|test case \d+'
-    r'|test variant'
-    r'|dataset variable'
-    r'|block \d+'
-    r'|item code \d+'
-    r'|audio testing track'
-    r'|track session \d+'
-    r'|status verified'
-    r'|verification status'
-    r'|context does not support'
-    r'|no such detail was provided'
-    r'|this is a distractor'
-    r'|introduced before the answer'
-    r'|VERIFIED-\d+'
-    r'|simulate|simulating|simulation'
-    r'|placeholder'
-    r'|context set \d+'
-    r'|cue card presentation topic \d+'
-    r'|prompt context.*config.*\d+'
-    r'|entry number \d+ simulating',
-    re.IGNORECASE,
-)
+BANK_PATH = Path(__file__).resolve().parents[1] / "src" / "ielts_massive_training_bank.json"
 
 
 def _is_clean_bank_item(item: dict) -> bool:
-    """Return True only if the item has a real question and no garbage markers."""
-    q = (item.get("question") or item.get("q") or "").strip()
-    if not q or len(q) < 15:
-        return False
-    opts = list(item.get("options") or item.get("opts") or [])
-    if len(opts) < 2:
-        return False
-    full_text = json.dumps(item)
-    return not _GARBAGE_RE.search(full_text)
+    """Return True only if the item has a real question and no garbage/placeholder markers."""
+    ok, _ = validate_mcq_item(item)
+    return ok
 
 
 @lru_cache(maxsize=1)

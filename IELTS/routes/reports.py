@@ -60,41 +60,74 @@ def my_report():
 @reports_bp.route('/student/<int:student_id>', methods=['GET'])
 @jwt_required()
 def student_report(student_id):
-    if not is_staff(current_user()):
+    user = current_user()
+    if not is_staff(user):
         return jsonify({'error': 'Forbidden'}), 403
-    return jsonify(build_report(User.query.get_or_404(student_id)))
+    student = User.query.get_or_404(student_id)
+    if student.role != 'student' or (user.role == 'teacher' and student.teacher_id != user.id):
+        return jsonify({'error': 'Forbidden'}), 403
+    return jsonify(build_report(student))
 
 
 @reports_bp.route('/analytics', methods=['GET'])
 @jwt_required()
 def analytics():
     """Teacher dashboard numbers: submission trend, average bands, batches, attendance."""
-    if not is_staff(current_user()):
+    user = current_user()
+    if not is_staff(user):
         return jsonify({'error': 'Forbidden'}), 403
+    if user.role == 'teacher':
+        students = User.query.filter_by(role='student', teacher_id=user.id).all()
+    else:
+        students = User.query.filter_by(role='student').all()
+    student_ids = [s.id for s in students]
+
     since = datetime.utcnow() - timedelta(days=13)
-    raw = db.session.query(func.date(Submission.submitted_at), func.count(Submission.id)) \
-        .filter(Submission.submitted_at >= since).group_by(func.date(Submission.submitted_at)).all()
+    if user.role == 'teacher':
+        raw = (
+            db.session.query(func.date(Submission.submitted_at), func.count(Submission.id))
+            .filter(Submission.submitted_at >= since, Submission.student_id.in_(student_ids))
+            .group_by(func.date(Submission.submitted_at))
+            .all()
+        ) if student_ids else []
+    else:
+        raw = (
+            db.session.query(func.date(Submission.submitted_at), func.count(Submission.id))
+            .filter(Submission.submitted_at >= since)
+            .group_by(func.date(Submission.submitted_at))
+            .all()
+        )
     per_day = {str(d): c for d, c in raw}
     trend = []
     for i in range(14):
         d = (since + timedelta(days=i)).date().isoformat()
         trend.append({'date': d, 'submissions': int(per_day.get(d, 0))})
-    students = User.query.filter_by(role='student').all()
 
     def avg(vals):
         vals = [v for v in vals if v]
         return round(sum(vals) / len(vals), 1) if vals else None
 
     bands = {k: avg([getattr(s, f'{k}_band') for s in students]) for k in ('listening', 'reading', 'writing', 'speaking')}
+    student_map = {s.id: s for s in students}
     batches = []
     for b in Batch.query.all():
-        ms = [m for m in (User.query.get(x.student_id) for x in b.members) if m]
+        if user.role == 'teacher':
+            ms = [student_map[x.student_id] for x in b.members if x.student_id in student_map]
+            if not ms:
+                continue
+        else:
+            ms = [m for m in (User.query.get(x.student_id) for x in b.members) if m]
         batches.append({'id': b.id, 'name': b.name, 'level': b.level, 'students': len(ms),
                         'avg_score': avg([m.score for m in ms]), 'avg_streak': avg([m.streak for m in ms])})
-    att = Attendance.query.all()
+    if user.role == 'teacher':
+        att = Attendance.query.filter(Attendance.student_id.in_(student_ids)).all() if student_ids else []
+        pending_reviews = Submission.query.filter(Submission.status == 'submitted', Submission.student_id.in_(student_ids)).count() if student_ids else 0
+    else:
+        att = Attendance.query.all()
+        pending_reviews = Submission.query.filter_by(status='submitted').count()
     return jsonify({
         'students': len(students),
-        'pending_reviews': Submission.query.filter_by(status='submitted').count(),
+        'pending_reviews': pending_reviews,
         'avg_overall': avg([s.score for s in students]),
         'avg_bands': bands,
         'submission_trend': trend,

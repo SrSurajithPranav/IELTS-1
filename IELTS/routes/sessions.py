@@ -24,14 +24,18 @@ def _jitsi_room(name: str) -> str:
 @sessions_bp.route("/", methods=["POST"])
 @jwt_required()
 def create_session():
-    uid = get_jwt_identity()
+    uid = int(get_jwt_identity())
     user = User.query.get(uid)
-    if user.role != "admin":
-        return jsonify({"error": "Admin only"}), 403
+    if not user or user.role not in ("admin", "teacher"):
+        return jsonify({"error": "Admin/Teacher only"}), 403
 
     data = request.get_json(silent=True) or {}
     if not data.get("title"):
         return jsonify({"error": "title is required"}), 400
+    if user.role == "teacher" and data.get("student_id"):
+        student = User.query.get(int(data["student_id"]))
+        if not student or student.teacher_id != uid:
+            return jsonify({"error": "Forbidden"}), 403
     room_token = secrets.token_hex(4)
     room_name = f"{data.get('title', 'class').replace(' ','-')}-{room_token}"
 
@@ -54,10 +58,12 @@ def create_session():
 @sessions_bp.route("/", methods=["GET"])
 @jwt_required()
 def list_sessions():
-    uid = get_jwt_identity()
+    uid = int(get_jwt_identity())
     user = User.query.get(uid)
     if user.role == "admin":
         sessions = LiveSession.query.order_by(LiveSession.scheduled_at.desc()).all()
+    elif user.role == "teacher":
+        sessions = LiveSession.query.filter_by(host_id=uid).order_by(LiveSession.scheduled_at.desc()).all()
     else:
         # student sees their batch sessions + solo sessions assigned to them
         from models.batch import BatchMember
@@ -74,10 +80,13 @@ def list_sessions():
 @sessions_bp.route("/<int:session_id>", methods=["GET"])
 @jwt_required()
 def get_session(session_id):
-    uid = get_jwt_identity()
+    uid = int(get_jwt_identity())
     user = User.query.get(uid)
     session = LiveSession.query.get_or_404(session_id)
-    if user.role != "admin":
+    if user.role == "teacher":
+        if session.host_id != uid:
+            return jsonify({"error": "Forbidden"}), 403
+    elif user.role != "admin":
         from models.batch import BatchMember
         batch_ids = [m.batch_id for m in BatchMember.query.filter_by(student_id=uid).all()]
         allowed = session.student_id == uid or (session.batch_id in batch_ids if batch_ids else False)
@@ -89,11 +98,14 @@ def get_session(session_id):
 @sessions_bp.route("/<int:session_id>/recording", methods=["POST"])
 @jwt_required()
 def add_recording(session_id):
-    """Teacher uploads/links a recording after the session."""
-    uid = get_jwt_identity()
+    """Teacher/admin uploads/links a recording after the session."""
+    uid = int(get_jwt_identity())
     user = User.query.get(uid)
-    if user.role != "admin":
-        return jsonify({"error": "Admin only"}), 403
+    if not user or user.role not in ("admin", "teacher"):
+        return jsonify({"error": "Admin/Teacher only"}), 403
+    session = LiveSession.query.get_or_404(session_id)
+    if user.role == "teacher" and session.host_id != uid:
+        return jsonify({"error": "Forbidden"}), 403
 
     data = request.get_json(silent=True) or {}
     if not data.get("url"):
@@ -113,15 +125,18 @@ def add_recording(session_id):
 @sessions_bp.route("/recordings", methods=["GET"])
 @jwt_required()
 def list_recordings():
-    uid = get_jwt_identity()
+    uid = int(get_jwt_identity())
     user = User.query.get(uid)
     if user.role == "admin":
         recs = SessionRecording.query.order_by(SessionRecording.id.desc()).all()
+    elif user.role == "teacher":
+        session_ids = [s.id for s in LiveSession.query.filter_by(host_id=uid).all()]
+        recs = SessionRecording.query.filter(SessionRecording.session_id.in_(session_ids)).all() if session_ids else []
     else:
         from models.batch import BatchMember
         batch_ids = [m.batch_id for m in BatchMember.query.filter_by(student_id=uid).all()]
         session_ids = [s.id for s in LiveSession.query.filter(
             db.or_(LiveSession.student_id == uid, LiveSession.batch_id.in_(batch_ids))
         ).all()]
-        recs = SessionRecording.query.filter(SessionRecording.session_id.in_(session_ids)).all()
+        recs = SessionRecording.query.filter(SessionRecording.session_id.in_(session_ids)).all() if session_ids else []
     return jsonify([r.to_dict() for r in recs])

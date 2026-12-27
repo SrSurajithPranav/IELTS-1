@@ -53,6 +53,22 @@ def run_migration():
 
             conn.commit()
 
+            try:
+                from pathlib import Path
+                from alembic import command
+                from alembic.config import Config
+
+                ielts_dir = Path(__file__).resolve().parent
+                alembic_ini = ielts_dir / 'alembic.ini'
+                if alembic_ini.exists():
+                    cfg = Config(str(alembic_ini))
+                    cfg.set_main_option('script_location', str(ielts_dir / 'migrations'))
+                    cfg.set_main_option('sqlalchemy.url', str(db.engine.url))
+                    command.upgrade(cfg, 'head')
+                    migrations.append("alembic:head")
+            except Exception as alembic_exc:
+                print(f"⚠️ Alembic migration step skipped/failed: {alembic_exc}")
+
             if migrations:
                 print("✅ Migration complete. Added:", ", ".join(migrations))
             else:

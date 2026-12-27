@@ -12,10 +12,16 @@ STATUSES = ('present', 'absent', 'late')
 @attendance_bp.route('/session/<int:session_id>', methods=['GET'])
 @jwt_required()
 def get_for_session(session_id):
+    from models.user import User
     user = current_user()
     q = Attendance.query.filter_by(session_id=session_id)
     if not is_staff(user):
         q = q.filter_by(student_id=user.id)
+    elif user.role == 'teacher':
+        own_ids = [u.id for u in User.query.filter_by(role='student', teacher_id=user.id).all()]
+        if not own_ids:
+            return jsonify([])
+        q = q.filter(Attendance.student_id.in_(own_ids))
     return jsonify([r.to_dict() for r in q.all()])
 
 
@@ -42,10 +48,15 @@ def mark():
     if not LiveSession.query.get(session_id):
         return jsonify({'error': 'Session not found'}), 404
     if is_staff(user):
+        from models.user import User
         try:
             student_id = int(data.get('student_id'))
         except (TypeError, ValueError):
             return jsonify({'error': 'student_id is required'}), 400
+        if user.role == 'teacher':
+            target = User.query.get(student_id)
+            if not target or target.role != 'student' or target.teacher_id != user.id:
+                return jsonify({'error': 'Forbidden'}), 403
         status = data.get('status', 'present')
     else:
         student_id, status = user.id, 'present'

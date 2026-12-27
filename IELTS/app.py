@@ -21,6 +21,7 @@ from models.notification import Notification
 from models.session import LiveSession, SessionRecording
 from models.quiz import Quiz, QuizQuestion, QuizAttempt
 from models.resource import Resource
+from models.token_blocklist import TokenBlocklist
 from utils.schema import ensure_user_schema_columns, ensure_columns
 
 def create_app(config_name=None):
@@ -34,7 +35,7 @@ def create_app(config_name=None):
     # In production, require explicit env var to avoid leaking secrets.
     if not app.config.get('JWT_SECRET_KEY'):
         if config_name in ('development', 'testing'):
-            app.config['JWT_SECRET_KEY'] = os.getenv('JWT_SECRET_KEY') or 'dev-jwt-secret'
+            app.config['JWT_SECRET_KEY'] = os.getenv('JWT_SECRET_KEY') or 'dev-jwt-secret-key-for-local-testing-only-32b'
             # Flask sessions also rely on SECRET_KEY in some extensions
             app.config.setdefault('SECRET_KEY', app.config['JWT_SECRET_KEY'])
         else:
@@ -59,7 +60,16 @@ def create_app(config_name=None):
     )
     from extensions import socketio
     socketio.init_app(app, cors_allowed_origins=allowed_origins)
-    JWTManager(app)
+    jwt = JWTManager(app)
+
+    @jwt.token_in_blocklist_loader
+    def check_if_token_revoked(jwt_header, jwt_payload):
+        jti = jwt_payload.get('jti')
+        return TokenBlocklist.is_revoked(jti)
+
+    @jwt.revoked_token_loader
+    def revoked_token_callback(jwt_header, jwt_payload):
+        return {'error': 'Token has been revoked'}, 401
     CORS(app,
          resources={r"/api/.*": {"origins": allowed_origins}},
             supports_credentials=True,

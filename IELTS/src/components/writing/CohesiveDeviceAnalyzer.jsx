@@ -109,18 +109,28 @@ export default function CohesiveDeviceAnalyzer({ text }) {
 
           <div style={{ marginTop: '1rem' }}>
             <h5 style={{ marginBottom: '0.5rem' }}>Text with Highlighted Devices:</h5>
-            <div 
-              style={{ 
+            <div
+              style={{
                 padding: '1rem',
                 background: '#f9f9f9',
                 borderRadius: '6px',
                 lineHeight: '1.6',
                 fontSize: '0.95rem'
               }}
-              dangerouslySetInnerHTML={{ 
-                __html: analysis.highlighted_text.replace(/<mark class="cohesive">/g, '<mark style="background: #fff59d; padding: 2px 4px; borderRadius: 3px;">').replace(/<\/mark>/g, '</mark>')
-              }} 
-            />
+            >
+              {String(analysis.highlighted_text || '').split(/(<mark[^>]*>.*?<\/mark>)/gi).map((part, idx) => {
+                const match = part.match(/^<mark[^>]*>(.*?)<\/mark>$/i);
+                if (!match) return <React.Fragment key={idx}>{part}</React.Fragment>;
+                return (
+                  <mark
+                    key={idx}
+                    style={{ background: '#fff59d', padding: '2px 4px', borderRadius: '3px' }}
+                  >
+                    {match[1]}
+                  </mark>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}

@@ -1,9 +1,6 @@
 
-import { LiveSessionsPage, QuizzesPage, ResourcesPage, AdminSessionsMgr, AdminResourcesMgr, AdminQuizBuilder } from "./NewPages.jsx";
-import AdminStudentsPage from "./pages/admin/Students.jsx";
-import AdminJobTokens from "./pages/admin/JobTokens.jsx";
-import ReviewAudits from './pages/admin/ReviewAudits.jsx';
-import React, { useState, useEffect, useContext, createContext, useRef } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { useAuth } from "./contexts/AuthContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { NotificationProvider } from "./contexts/NotificationContext";
 import {
@@ -28,17 +25,33 @@ import ThemeToggle from "./components/ThemeToggle";
 import DotMenu from "./components/ui/DotMenu";
 import AnnouncementBanner from "./components/AnnouncementBanner";
 const NotificationCenter = React.lazy(() => import('./components/NotificationCenter'));
-import VocabularyPage from "./pages/VocabularyPage";
-import StudentGamesPage from "./pages/student/Games";
-import MockTestPage from "./pages/student/MockTest";
-import PracticePage from "./pages/student/Practice";
-import {
-  SpeakingTopicBankPage, AdminTopicBankPage, MistakeLogPage, StudentBookingsPage, AdminBookingsPage,
-  AdminAttendancePage, AdminBatchesPage, AdminAnnouncementsPage, CalendarPage, ProfilePage, ReportPage,
-  AdminAnalyticsPage,
-} from "./pages/FeaturePages";
-import LandingPage from "./pages/Landing";
-import RegisterPage from "./pages/Register";
+const LiveSessionsPage = React.lazy(() => import("./NewPages.jsx").then((m) => ({ default: m.LiveSessionsPage })));
+const QuizzesPage = React.lazy(() => import("./NewPages.jsx").then((m) => ({ default: m.QuizzesPage })));
+const ResourcesPage = React.lazy(() => import("./NewPages.jsx").then((m) => ({ default: m.ResourcesPage })));
+const AdminSessionsMgr = React.lazy(() => import("./NewPages.jsx").then((m) => ({ default: m.AdminSessionsMgr })));
+const AdminResourcesMgr = React.lazy(() => import("./NewPages.jsx").then((m) => ({ default: m.AdminResourcesMgr })));
+const AdminQuizBuilder = React.lazy(() => import("./NewPages.jsx").then((m) => ({ default: m.AdminQuizBuilder })));
+const AdminStudentsPage = React.lazy(() => import("./pages/admin/Students.jsx"));
+const AdminJobTokens = React.lazy(() => import("./pages/admin/JobTokens.jsx"));
+const ReviewAudits = React.lazy(() => import('./pages/admin/ReviewAudits.jsx'));
+const VocabularyPage = React.lazy(() => import("./pages/VocabularyPage"));
+const StudentGamesPage = React.lazy(() => import("./pages/student/Games"));
+const MockTestPage = React.lazy(() => import("./pages/student/MockTest"));
+const PracticePage = React.lazy(() => import("./pages/student/Practice"));
+const SpeakingTopicBankPage = React.lazy(() => import("./pages/FeaturePages").then((m) => ({ default: m.SpeakingTopicBankPage })));
+const AdminTopicBankPage = React.lazy(() => import("./pages/FeaturePages").then((m) => ({ default: m.AdminTopicBankPage })));
+const MistakeLogPage = React.lazy(() => import("./pages/FeaturePages").then((m) => ({ default: m.MistakeLogPage })));
+const StudentBookingsPage = React.lazy(() => import("./pages/FeaturePages").then((m) => ({ default: m.StudentBookingsPage })));
+const AdminBookingsPage = React.lazy(() => import("./pages/FeaturePages").then((m) => ({ default: m.AdminBookingsPage })));
+const AdminAttendancePage = React.lazy(() => import("./pages/FeaturePages").then((m) => ({ default: m.AdminAttendancePage })));
+const AdminBatchesPage = React.lazy(() => import("./pages/FeaturePages").then((m) => ({ default: m.AdminBatchesPage })));
+const AdminAnnouncementsPage = React.lazy(() => import("./pages/FeaturePages").then((m) => ({ default: m.AdminAnnouncementsPage })));
+const CalendarPage = React.lazy(() => import("./pages/FeaturePages").then((m) => ({ default: m.CalendarPage })));
+const ProfilePage = React.lazy(() => import("./pages/FeaturePages").then((m) => ({ default: m.ProfilePage })));
+const ReportPage = React.lazy(() => import("./pages/FeaturePages").then((m) => ({ default: m.ReportPage })));
+const AdminAnalyticsPage = React.lazy(() => import("./pages/FeaturePages").then((m) => ({ default: m.AdminAnalyticsPage })));
+const LandingPage = React.lazy(() => import("./pages/Landing"));
+const RegisterPage = React.lazy(() => import("./pages/Register"));
 
 // ─────────────────────────────────────────────
 // GLOBAL STYLES
@@ -113,9 +126,8 @@ const GlobalStyles = () => (
   `}</style>
 );
 // ─────────────────────────────────────────────
-// AUTH CONTEXT
+// DEV DEBUG BANNER
 // ─────────────────────────────────────────────
-const AuthCtx = createContext(null);
 
 // ─── Dev-only debug banner ────────────────────────────────────────────
 const DebugBanner = () => {
@@ -141,9 +153,6 @@ const DebugBanner = () => {
 };
 
 // ─────────────────────────────────────────────
-// GLOBAL STYLES
-// ─────────────────────────────────────────────
-const useAuth = () => useContext(AuthCtx);
 
 // ─────────────────────────────────────────────
 // MOCK DATA
@@ -431,6 +440,7 @@ const Sidebar = ({ page, setPage, user, onLogout, open }) => {
 // LOGIN PAGE
 // ─────────────────────────────────────────────
 const LoginPage = ({ onLogin, onNavigate }) => {
+  const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [pass, setPass]   = useState("");
   const [err, setErr]     = useState("");
@@ -444,20 +454,8 @@ const LoginPage = ({ onLogin, onNavigate }) => {
   const handle = async () => {
     setErr(""); setLoading(true);
     try {
-      const res = await authAPI.login(email, pass);
-      if (!res || !res.token) throw new Error('Invalid response from server');
-      localStorage.setItem("jwt_token", res.token);
-      const usr = res.user;
-      onLogin({
-        id: usr.id, name: usr.name, email: usr.email, role: usr.role,
-        streak: usr.streak || 0, score: usr.score || 0,
-        created_at: usr.created_at || null,
-        listening_band: usr.listening_band || null,
-        reading_band: usr.reading_band || null,
-        writing_band: usr.writing_band || null,
-        speaking_band: usr.speaking_band || null,
-        weak_areas: usr.weak_areas || '',
-      });
+      const usr = await login(email, pass);
+      onLogin(usr);
     } catch (e) {
       setErr(e.message || "Login failed. If you are a student, wait for admin approval email confirmation.");
       setLoading(false);
@@ -1196,9 +1194,14 @@ const WritingBrainstormPanel = () => {
   );
 };
 const WritingPage = ({ user }) => {
-  const [text, setText] = useState("");
+  const draftKey = `ielts_writing_draft_${user.id}`;
+  const [moduleType, setModuleType] = useState("Academic");
+  const [taskType, setTaskType] = useState("Task 2");
+  const [text, setText] = useState(() => localStorage.getItem(`ielts_writing_draft_${user.id}`) || "");
   const [grammarResult, setGrammarResult] = useState(null);
   const [checking, setChecking] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitMsg, setSubmitMsg] = useState("");
   const [subs, setSubs] = useState([]);
   const [rewriting, setRewriting] = useState(false);
   const [rewriteResult, setRewriteResult] = useState(null);
@@ -1206,11 +1209,16 @@ const WritingPage = ({ user }) => {
   const [grammarError, setGrammarError] = useState("");
 
   useEffect(() => {
+    localStorage.setItem(draftKey, text);
+  }, [draftKey, text]);
+
+  useEffect(() => {
     submissionsAPI.getStudentSubs(user.id)
-      .then((res) => setSubs((res || []).filter((s) => s.task?.type === "writing" || s.type === "writing")))
+      .then((res) => setSubs((res || []).filter((s) => s.task?.type === "writing" || s.type === "writing" || (s.content || "").startsWith("[Writing"))))
       .catch(() => setSubs([]));
   }, [user.id]);
   const words = text.split(/\s+/).filter(Boolean).length;
+  const minWords = taskType === "Task 1" ? 150 : 250;
 
   const checkGrammar = async () => {
     setChecking(true);
@@ -1218,16 +1226,18 @@ const WritingPage = ({ user }) => {
     try {
       const result = await apiCall("/ai/writing/analyze", {
         method: "POST",
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, task_type: `${moduleType} ${taskType}` }),
       });
       setGrammarResult({
-        grammarScore: result.analysis.grammar_score,
-        vocabularyScore: Math.round(result.analysis.vocabulary_richness * 100),
-        suggestions: result.analysis.suggestions,
+        grammarScore: result.analysis?.grammar_score ?? 0,
+        vocabularyScore: Math.round((result.analysis?.vocabulary_richness ?? 0) * 100),
+        suggestions: result.recommendations || result.analysis?.suggestions || [],
         bandEstimate: result.band_estimate,
+        criteria: result.criteria || null,
+        notice: result.notice || "",
         transcript: result.transcript,
       });
-      pushMistakeMemory(["writing grammar", "writing coherence", ...(result.analysis.suggestions || [])]);
+      pushMistakeMemory(["writing grammar", "writing coherence", ...(result.recommendations || result.analysis?.suggestions || [])]);
     } catch (error) {
       setGrammarResult(null);
       setGrammarError(error.message || "Language check unavailable.");
@@ -1257,6 +1267,22 @@ const WritingPage = ({ user }) => {
     }
   };
 
+  const submitWriting = async () => {
+    if (words < minWords || submitting) return;
+    setSubmitting(true);
+    setSubmitMsg("");
+    try {
+      const created = await submissionsAPI.submitPractice(`[Writing · ${moduleType} ${taskType}]`, text, null);
+      setSubs((prev) => [created, ...prev]);
+      setSubmitMsg("Writing submitted and saved to history.");
+      localStorage.removeItem(draftKey);
+    } catch (error) {
+      setSubmitMsg(error.message || "Submission failed.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
     <div>
       <div className="fade-up playfair" style={{ fontSize: 22, fontWeight: 700, marginBottom: 20 }}>Writing Submissions</div>
@@ -1264,37 +1290,63 @@ const WritingPage = ({ user }) => {
 
       {/* New Writing */}
       <Card className="fade-up-2" style={{ marginBottom: 20 }}>
-        <div style={{ fontWeight: 600, marginBottom: 14 }}>New Writing Task</div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
+          <div style={{ fontWeight: 600 }}>New Writing Task</div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {["Academic", "General Training"].map((m) => (
+              <Btn key={m} size="sm" variant={moduleType === m ? "primary" : "outline"} onClick={() => setModuleType(m)}>{m}</Btn>
+            ))}
+            {["Task 1", "Task 2"].map((t) => (
+              <Btn key={t} size="sm" variant={taskType === t ? "purple" : "outline"} onClick={() => setTaskType(t)}>{t}</Btn>
+            ))}
+          </div>
+        </div>
         <textarea value={text} onChange={e => setText(e.target.value)} rows={8}
-          placeholder="Write your response here… (minimum 150 words for Task 1, 250 for Task 2)"
+          placeholder={`Write your ${moduleType} ${taskType} response here… (minimum ${minWords} words; autosaved locally)`}
           style={{
             width: "100%", background: "var(--bg3)", border: "1px solid var(--border)", borderRadius: 10,
             padding: 14, color: "var(--text)", fontSize: 13, resize: "vertical", outline: "none"
           }} />
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 12 }}>
-          <div style={{ fontSize: 13, color: words >= 150 ? "var(--success)" : "var(--muted)" }}>
-            {words} words {words >= 150 ? "✓" : `(${150 - words} more needed)`}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 12, flexWrap: "wrap", gap: 10 }}>
+          <div style={{ fontSize: 13, color: words >= minWords ? "var(--success)" : "var(--muted)" }}>
+            {words} words {words >= minWords ? "✓" : `(${minWords - words} more needed)`}
           </div>
-          <div style={{ display: "flex", gap: 10 }}>
-            <Btn variant="outline" size="sm" onClick={checkGrammar} disabled={checking}>
-              {checking ? "Checking…" : "🔍 AI Grammar Check"}
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <Btn variant="outline" size="sm" onClick={checkGrammar} disabled={checking || words < 20}>
+              {checking ? "Checking…" : "🔍 Evaluate Writing"}
             </Btn>
-            <Btn variant="outline" size="sm" onClick={rewriteBand9} disabled={rewriting || words < 80}>
-              {rewriting ? "Rewriting..." : "Rewrite unavailable"}
+            <Btn variant="outline" size="sm" onClick={rewriteBand9} disabled={rewriting || words < 20}>
+              {rewriting ? "Upgrading..." : "✨ Upgrade Draft"}
             </Btn>
-            <Btn size="sm" disabled={words < 150}>Submit</Btn>
+            <Btn size="sm" onClick={submitWriting} disabled={words < minWords || submitting}>
+              {submitting ? "Submitting…" : "Submit"}
+            </Btn>
           </div>
         </div>
+        {submitMsg && <div style={{ marginTop: 10, fontSize: 12, color: "var(--accent)", fontWeight: 600 }}>{submitMsg}</div>}
 
         {grammarResult && (
           <div style={{ marginTop: 16, padding: 16, background: "var(--bg3)", borderRadius: 10 }}>
-            <div style={{ fontWeight: 600, marginBottom: 10, display: "flex", justifyContent: "space-between" }}>
-               <span>Writing Language Check</span>
-              <Badge label={`Score: ${grammarResult.grammarScore}/100`} color="success" />
+            <div style={{ fontWeight: 600, marginBottom: 10, display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+               <span>Writing Evaluation ({moduleType} {taskType})</span>
+              <Badge label={`Language Score: ${grammarResult.grammarScore}/100`} color="success" />
             </div>
             {grammarError && <div style={{ marginBottom: 10, color: "var(--danger)", fontSize: 12 }}>{grammarError}</div>}
-            {grammarResult.bandEstimate && (
-              <div style={{ marginBottom: 10, fontSize: 13, color: "var(--muted)" }}>Estimated IELTS band: <strong>{grammarResult.bandEstimate}</strong></div>
+            {grammarResult.bandEstimate != null && (
+              <div style={{ marginBottom: 8, fontSize: 13, color: "var(--text)" }}>
+                Estimated practice band: <strong>{grammarResult.bandEstimate}</strong>
+                {grammarResult.notice && <span style={{ color: "var(--muted)", fontSize: 11, marginLeft: 8 }}>({grammarResult.notice})</span>}
+              </div>
+            )}
+            {grammarResult.criteria && (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 8, marginBottom: 12 }}>
+                {Object.entries(grammarResult.criteria).map(([key, val]) => (
+                  <div key={key} style={{ padding: 10, borderRadius: 8, background: "var(--card)", border: "1px solid var(--border)", fontSize: 12 }}>
+                    <div style={{ fontWeight: 700, textTransform: "capitalize" }}>{key.replace(/_/g, " ")}: {val?.band ?? "—"}</div>
+                    <div style={{ color: "var(--muted)", marginTop: 4 }}>{val?.feedback}</div>
+                  </div>
+                ))}
+              </div>
             )}
             <div style={{ marginBottom: 14 }}>
               <div style={{ fontSize: 13, color: "var(--text)", marginBottom: 8 }}>
@@ -2915,7 +2967,7 @@ const AdminTasks = () => {
 // MAIN APP
 // ─────────────────────────────────────────────
 export default function App() {
-  const [user, setUser] = useState(null);
+  const { user, loading: authLoading, logout, updateUser } = useAuth();
   const [page, setPage] = useState("dashboard");
   const [navOpen, setNavOpen] = useState(false);
   const [pageKey, setPageKey] = useState(0);
@@ -2927,45 +2979,37 @@ export default function App() {
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
-  // Check for existing token on app load
   useEffect(() => {
-    const token = localStorage.getItem("jwt_token");
-    if (token && !user) {
-      // Verify token is still valid by checking user data
-      authAPI.getProfile()
-        .then(res => {
-          if (res && res.user) {
-            const usr = res.user;
-            setUser({
-              id: usr.id, name: usr.name, email: usr.email, role: usr.role,
-              streak: usr.streak || 0, score: usr.score || 0,
-              created_at: usr.created_at || null,
-              listening_band: usr.listening_band || null,
-              reading_band: usr.reading_band || null,
-              writing_band: usr.writing_band || null,
-              speaking_band: usr.speaking_band || null,
-              weak_areas: usr.weak_areas || '',
-              zoom_link: usr.zoom_link || '',
-            });
-            setPage(usr.role === "admin" ? "admin-home" : "dashboard");
-          }
-        })
-        .catch(() => {
-          localStorage.removeItem("jwt_token");
-        });
+    if (user) {
+      setPage((prev) => {
+        if (user.role === "admin" && !prev.startsWith("admin-") && prev !== "profile") {
+          return "admin-home";
+        }
+        if (user.role !== "admin" && prev.startsWith("admin-")) {
+          return "dashboard";
+        }
+        return prev;
+      });
     }
   }, [user]);
 
   const handleLogin = (u) => {
-    setUser(u);
     setPage(u.role === "admin" ? "admin-home" : "dashboard");
   };
 
-  const handleLogout = () => { 
-    localStorage.removeItem("jwt_token");
-    setUser(null); 
-    setPage("dashboard"); 
+  const handleLogout = async () => {
+    await logout();
+    setPage("dashboard");
   };
+
+  if (authLoading) {
+    return (
+      <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "var(--bg)" }}>
+        <GlobalStyles />
+        <Spinner />
+      </div>
+    );
+  }
 
   if (!user) {
     const navigatePublic = (path) => {
@@ -2975,13 +3019,15 @@ export default function App() {
     return (
       <>
         <GlobalStyles />
-        {publicPath === "/sign-in" ? (
-          <LoginPage onLogin={handleLogin} onNavigate={navigatePublic} />
-        ) : publicPath === "/sign-up" ? (
-          <RegisterPage onNavigate={navigatePublic} />
-        ) : (
-          <LandingPage onNavigate={navigatePublic} />
-        )}
+        <React.Suspense fallback={<div style={{ minHeight: "100vh", display: "grid", placeItems: "center" }}><Spinner /></div>}>
+          {publicPath === "/sign-in" ? (
+            <LoginPage onLogin={handleLogin} onNavigate={navigatePublic} />
+          ) : publicPath === "/sign-up" ? (
+            <RegisterPage onNavigate={navigatePublic} />
+          ) : (
+            <LandingPage onNavigate={navigatePublic} />
+          )}
+        </React.Suspense>
       </>
     );
   }
@@ -3003,7 +3049,7 @@ export default function App() {
     'topic-bank':  <SpeakingTopicBankPage />,
     'mistake-log': <MistakeLogPage />,
     report:    <ReportPage />,
-    profile:   <ProfilePage user={user} onUpdated={(patch) => setUser((u) => ({ ...u, ...patch }))} />,
+    profile:   <ProfilePage user={user} onUpdated={(patch) => updateUser(patch)} />,
     games:     <StudentGamesPage />,
     leaderboard: <LeaderboardPage />,
     liveclass: <LiveSessionsPage user={user} />,
@@ -3063,7 +3109,9 @@ export default function App() {
                   { icon: "⎋", label: "Log out", action: handleLogout, danger: true },
                 ]} />
               </div>
-              <React.Fragment key={`${page}-${pageKey}`}>{content}</React.Fragment>
+              <React.Suspense fallback={<div style={{ padding: 40, display: "grid", placeItems: "center" }}><Spinner /></div>}>
+                <React.Fragment key={`${page}-${pageKey}`}>{content}</React.Fragment>
+              </React.Suspense>
             </div>
           </main>
         </div>

@@ -9,7 +9,7 @@ Use this as the source of truth for deployment secrets and runtime environment v
 Use these exact keys in Render → Environment:
 
 ```env
-DATABASE_URL=postgresql://postgres.bahzxbkmhzmokofejiyo:5yeck%25J7pyg%2Fmk8%40aws@aws-1-ap-south-1.pooler.supabase.com:6543/postgres?sslmode=require
+DATABASE_URL=postgresql://postgres.<project_ref>:<url_encoded_password>@aws-1-ap-south-1.pooler.supabase.com:6543/postgres?sslmode=require
 JWT_SECRET_KEY=generate-a-long-random-secret
 FLASK_ENV=production
 FLASK_DEBUG=0

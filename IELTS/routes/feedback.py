@@ -38,9 +38,12 @@ def give_feedback(submission_id):
     """
     uid = int(get_jwt_identity())
     user = User.query.get(uid)
-    if user.role not in ('admin', 'teacher'):
+    if not user or user.role not in ('admin', 'teacher'):
         return jsonify({'error': 'Forbidden'}), 403
     sub = Submission.query.get_or_404(submission_id)
+    student = User.query.get(sub.student_id)
+    if user.role == 'teacher' and (not student or student.teacher_id != uid):
+        return jsonify({'error': 'Forbidden'}), 403
     feedback_text = request.form.get('feedback_text', '')
     sub.feedback_text = feedback_text
     sub.status = 'reviewed'

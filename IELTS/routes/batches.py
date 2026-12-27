@@ -70,7 +70,8 @@ def batch_detail(batch_id):
 @jwt_required()
 def add_member(batch_id):
     """Add a student to a batch. Respects max_students and avoids duplicates."""
-    if not is_staff(current_user()):
+    user = current_user()
+    if not is_staff(user):
         return jsonify({'error': 'Forbidden'}), 403
     batch = Batch.query.get_or_404(batch_id)
     data = request.get_json(silent=True) or {}
@@ -81,6 +82,8 @@ def add_member(batch_id):
     student = User.query.get(student_id)
     if not student or student.role != 'student':
         return jsonify({'error': 'Student not found'}), 404
+    if user.role == 'teacher' and student.teacher_id != user.id:
+        return jsonify({'error': 'Forbidden'}), 403
     if BatchMember.query.filter_by(batch_id=batch_id, student_id=student_id).first():
         return jsonify({'message': 'Already a member'}), 200
     if len(batch.members) >= (batch.max_students or 10):
@@ -93,8 +96,13 @@ def add_member(batch_id):
 @batches_bp.route('/<int:batch_id>/members/<int:student_id>', methods=['DELETE'])
 @jwt_required()
 def remove_member(batch_id, student_id):
-    if not is_staff(current_user()):
+    user = current_user()
+    if not is_staff(user):
         return jsonify({'error': 'Forbidden'}), 403
+    if user.role == 'teacher':
+        student = User.query.get(student_id)
+        if not student or student.teacher_id != user.id:
+            return jsonify({'error': 'Forbidden'}), 403
     m = BatchMember.query.filter_by(batch_id=batch_id, student_id=student_id).first_or_404()
     db.session.delete(m)
     db.session.commit()
@@ -105,7 +113,8 @@ def remove_member(batch_id, student_id):
 @jwt_required()
 def assign_plan_to_batch(batch_id):
     """Assign one plan to every member of a batch."""
-    if not is_staff(current_user()):
+    user = current_user()
+    if not is_staff(user):
         return jsonify({'error': 'Forbidden'}), 403
     from routes.plans import _create_student_plan
     from routes.notifications import push_notification
@@ -114,10 +123,15 @@ def assign_plan_to_batch(batch_id):
     plan = Plan.query.get(data.get('plan_id') or 0)
     if not plan:
         return jsonify({'error': 'plan not found'}), 404
-    for m in batch.members:
+    members = batch.members
+    if user.role == 'teacher':
+        own_ids = {u.id for u in User.query.filter_by(role='student', teacher_id=user.id).all()}
+        members = [m for m in members if m.student_id in own_ids]
+    for m in members:
         _create_student_plan(m.student_id, plan.id)
-    batch.plan_id = plan.id
+    if user.role == 'admin':
+        batch.plan_id = plan.id
     db.session.commit()
-    for m in batch.members:
+    for m in members:
         push_notification(m.student_id, 'New plan assigned', f'{plan.name} has been assigned to your batch "{batch.name}".', 'info')
-    return jsonify({'assigned': len(batch.members), 'plan': plan.name})
+    return jsonify({'assigned': len(members), 'plan': plan.name})

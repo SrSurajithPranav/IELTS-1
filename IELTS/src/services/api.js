@@ -44,7 +44,45 @@ async function parseJsonSafely(response) {
   }
 }
 
-export async function apiCall(endpoint, options = {}) {
+let _refreshPromise = null;
+
+export async function refreshAccessToken() {
+  if (_refreshPromise) return _refreshPromise;
+  const rt = localStorage.getItem('refresh_token');
+  if (!rt) return null;
+  _refreshPromise = (async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${rt}` },
+      });
+      if (!res.ok) {
+        localStorage.removeItem('jwt_token');
+        localStorage.removeItem('refresh_token');
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('ielts:auth-expired'));
+        }
+        return null;
+      }
+      const data = await parseJsonSafely(res);
+      const next = data?.access_token || data?.token;
+      if (next) {
+        localStorage.setItem('jwt_token', next);
+        return next;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      _refreshPromise = null;
+    }
+  })();
+  return _refreshPromise;
+}
+
+const _NO_REFRESH_PATHS = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'];
+
+export async function apiCall(endpoint, options = {}, _retried = false) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), API_TIMEOUT);
   try {
@@ -60,6 +98,17 @@ export async function apiCall(endpoint, options = {}) {
       headers,
       signal: controller.signal,
     });
+    if (
+      response.status === 401 &&
+      !_retried &&
+      !_NO_REFRESH_PATHS.some((p) => endpoint.startsWith(p))
+    ) {
+      const nextToken = await refreshAccessToken();
+      if (nextToken) {
+        clearTimeout(timeout);
+        return apiCall(endpoint, options, true);
+      }
+    }
     const data = await parseJsonSafely(response);
     if (!response.ok) {
       const message =
@@ -85,7 +134,7 @@ export async function apiCall(endpoint, options = {}) {
 }
 
 // ── Multipart helper for file uploads ───────────────────
-async function multipartCall(url, formData) {
+async function multipartCall(url, formData, _retried = false) {
   const token = localStorage.getItem('jwt_token');
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
   const response = await fetch(`${API_BASE_URL}${url}`, {
@@ -93,6 +142,12 @@ async function multipartCall(url, formData) {
     headers,
     body: formData,
   });
+  if (response.status === 401 && !_retried) {
+    const nextToken = await refreshAccessToken();
+    if (nextToken) {
+      return multipartCall(url, formData, true);
+    }
+  }
   const data = await parseJsonSafely(response);
   if (!response.ok) {
     const message =
@@ -115,6 +170,13 @@ export const authAPI = {
   register: (name, email, password) =>
     apiCall('/auth/register', { method: 'POST', body: JSON.stringify({ name, email, password }) }),
   getProfile: () => apiCall('/auth/me'),
+  logout: () => {
+    const refreshToken = localStorage.getItem('refresh_token');
+    return apiCall('/auth/logout', {
+      method: 'POST',
+      body: JSON.stringify({ refresh_token: refreshToken || '' }),
+    });
+  },
 };
 
 // ── Tasks ─────────────────────────────────────────────────

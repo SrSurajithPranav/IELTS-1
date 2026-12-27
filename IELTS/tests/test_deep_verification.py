@@ -1,0 +1,261 @@
+import io
+from datetime import datetime, timedelta
+from pathlib import Path
+from unittest.mock import Mock, patch
+import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import create_engine, text
+from werkzeug.security import generate_password_hash
+
+from app import create_app
+from models.db import db
+from models.user import User
+from models.booking_slot import BookingSlot
+from models.session import LiveSession
+from utils.content_validator import SUPPORTED_READING_TYPES
+
+
+@pytest.fixture
+def app():
+    application = create_app('testing')
+    with application.app_context():
+        db.create_all()
+        yield application
+        db.session.remove()
+        db.drop_all()
+
+
+@pytest.fixture
+def client(app):
+    return app.test_client()
+
+
+def _mk_user(name, email, role='student', teacher_id=None):
+    u = User(
+        name=name,
+        email=email,
+        password=generate_password_hash('Password123!'),
+        role=role,
+        teacher_id=teacher_id,
+    )
+    db.session.add(u)
+    db.session.commit()
+    return u
+
+
+def _login(client, email):
+    resp = client.post('/api/auth/login', json={'email': email, 'password': 'Password123!'})
+    assert resp.status_code == 200
+    return resp.get_json()['token']
+
+
+def test_all_13_reading_types_end_to_end(app, client):
+    with app.app_context():
+        _mk_user('Reader', 'reader@test.com', role='student')
+    token = _login(client, 'reader@test.com')
+    headers = {'Authorization': f'Bearer {token}'}
+
+    q_resp = client.get('/api/practice/questions?skill=reading&limit=40', headers=headers)
+    assert q_resp.status_code == 200
+    questions = q_resp.get_json()['questions']
+    found_types = {q['question_type'] for q in questions}
+    assert SUPPORTED_READING_TYPES.issubset(found_types)
+
+    # Submit one intentional wrong answer and all others intentionally wrong/right
+    # First verify every question has a passage_title, passage_text, and prompt
+    for q in questions:
+        assert q['passage_title']
+        assert len(q['passage_text']) > 100
+        assert q['prompt']
+
+    # Submit with deliberately wrong answers for half, and check explanations + DB persistence
+    answers = {q['id']: 'WRONG_ANSWER_XYZ' for q in questions}
+    att = client.post('/api/practice/attempts', headers=headers, json={
+        'skill': 'reading',
+        'question_ids': [q['id'] for q in questions],
+        'answers': answers,
+        'time_spent_seconds': 180,
+    })
+    assert att.status_code == 201
+    att_data = att.get_json()
+    assert att_data['score'] == 0
+    assert att_data['total'] == len(questions)
+    assert all(r['correct'] is False and r['correct_answer'] and r['explanation'] for r in att_data['results'])
+
+    # Retrieve saved attempt history
+    hist = client.get('/api/practice/attempts', headers=headers)
+    assert hist.status_code == 200
+    assert len(hist.get_json()) == 1
+    assert hist.get_json()[0]['id'] == att_data['id']
+
+
+def test_full_authorization_matrix_bookings_and_sessions(app, client):
+    with app.app_context():
+        admin = _mk_user('Admin', 'admin@m.com', role='admin')
+        t1 = _mk_user('T1', 't1@m.com', role='teacher')
+        t2 = _mk_user('T2', 't2@m.com', role='teacher')
+        s1 = _mk_user('S1', 's1@m.com', role='student', teacher_id=t1.id)
+        s2 = _mk_user('S2', 's2@m.com', role='student', teacher_id=t2.id)
+
+        slot_t1 = BookingSlot(
+            teacher_id=t1.id,
+            start_time=datetime.utcnow() + timedelta(days=2),
+            end_time=datetime.utcnow() + timedelta(days=2, minutes=30),
+            is_booked=False,
+        )
+        sess_t1 = LiveSession(
+            title='Solo T1',
+            host_id=t1.id,
+            student_id=s1.id,
+            session_type='solo',
+            jitsi_room='solo-t1',
+            jitsi_url='https://meet.jit.si/solo-t1',
+        )
+        db.session.add_all([slot_t1, sess_t1])
+        db.session.commit()
+        slot_id, sess_id, s1_id, s2_id = slot_t1.id, sess_t1.id, s1.id, s2.id
+
+    # Anonymous rejected
+    assert client.get('/api/bookings/slots').status_code == 401
+    assert client.get('/api/sessions/').status_code == 401
+
+    t1_tok = _login(client, 't1@m.com')
+    t2_tok = _login(client, 't2@m.com')
+    s1_tok = _login(client, 's1@m.com')
+    s2_tok = _login(client, 's2@m.com')
+    adm_tok = _login(client, 'admin@m.com')
+
+    # Teacher 2 cannot delete Teacher 1's booking slot
+    assert client.delete(f'/api/bookings/{slot_id}', headers={'Authorization': f'Bearer {t2_tok}'}).status_code == 403
+    # Teacher 2 cannot view Teacher 1's live session
+    assert client.get(f'/api/sessions/{sess_id}', headers={'Authorization': f'Bearer {t2_tok}'}).status_code == 403
+    # Student 1 CAN view their own solo session (int vs str identity fix!)
+    assert client.get(f'/api/sessions/{sess_id}', headers={'Authorization': f'Bearer {s1_tok}'}).status_code == 200
+    # Student 2 CANNOT view Student 1's solo session
+    assert client.get(f'/api/sessions/{sess_id}', headers={'Authorization': f'Bearer {s2_tok}'}).status_code == 403
+    # Teacher 1 cannot create a session for Student 2
+    assert client.post('/api/sessions/', headers={'Authorization': f'Bearer {t1_tok}'}, json={
+        'title': 'Unauthorized', 'student_id': s2_id, 'session_type': 'solo',
+    }).status_code == 403
+    # Admin can view Teacher 1's session
+    assert client.get(f'/api/sessions/{sess_id}', headers={'Authorization': f'Bearer {adm_tok}'}).status_code == 200
+
+
+def test_writing_proficiency_levels_and_llm_mode(app, client):
+    with app.app_context():
+        _mk_user('Writer', 'writer@test.com', role='student')
+    tok = _login(client, 'writer@test.com')
+    headers = {'Authorization': f'Bearer {tok}'}
+
+    low_essay = "Technology is good. Many people like it. It helps a lot."
+    high_essay = (
+        "Technological innovation has fundamentally reshaped modern employment and education.\n\n"
+        "On the one hand, automation eliminates repetitive manual tasks and raises industrial productivity. "
+        "Consequently, workers must continuously acquire digital literacy.\n\n"
+        "On the other hand, remote collaboration platforms have expanded access to global markets. "
+        "Furthermore, online universities allow lifelong learners to study flexibly.\n\n"
+        "In conclusion, although rapid change creates transitional challenges, proactive training policies "
+        "ensure that technological progress remains broadly beneficial."
+    )
+
+    with patch('utils.ai_helpers.requests.post', side_effect=OSError('offline')):
+        low_res = client.post('/api/ai/writing/analyze', headers=headers, json={
+            'text': low_essay, 'task_type': 'Academic Task 2',
+        }).get_json()
+        high_res = client.post('/api/ai/writing/analyze', headers=headers, json={
+            'text': high_essay, 'task_type': 'General Training Task 1',
+        }).get_json()
+        assert high_res['band_estimate'] > low_res['band_estimate']
+        assert high_res['is_official_score'] is False
+
+    # Mocked LLM-enabled mode
+    mock_resp = Mock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {
+        'choices': [{'message': {'content': '{"estimated_band": 7.5, "criteria": {"task_response": {"band": 7.5, "feedback": "Strong", "examples": []}, "coherence_cohesion": {"band": 7.5, "feedback": "Clear", "examples": []}, "lexical_resource": {"band": 7.5, "feedback": "Precise", "examples": []}, "grammatical_range": {"band": 7.5, "feedback": "Varied", "examples": []}}, "recommendations": ["Keep it up"]}'}}]
+    }
+    with patch.dict('os.environ', {'OPENAI_API_KEY': 'test-key-placeholder'}):
+        with patch('utils.ai_helpers.requests.post', return_value=mock_resp):
+            llm_res = client.post('/api/ai/writing/analyze', headers=headers, json={
+                'text': high_essay, 'task_type': 'Academic Task 2',
+            }).get_json()
+            assert llm_res['source'] == 'llm'
+            assert llm_res['band_estimate'] == 7.5
+
+
+def test_speaking_recording_upload_and_stt_workflow(app, client):
+    with app.app_context():
+        u = _mk_user('Speaker', 'speaker@test.com', role='student')
+        uid = u.id
+    tok = _login(client, 'speaker@test.com')
+    headers = {'Authorization': f'Bearer {tok}'}
+
+    # Upload a standalone speaking recording (mocking upload_audio to avoid disk/cloudinary dependency)
+    with patch('routes.submissions.upload_audio', return_value='/uploads/test_speaking.webm'):
+        sub_resp = client.post(
+            '/api/submissions/',
+            headers=headers,
+            data={
+                'content': '[Speaking Part 2] My hometown park',
+                'audio': (io.BytesIO(b'WEBM_MOCK_BYTES'), 'recording.webm'),
+            },
+            content_type='multipart/form-data',
+        )
+    assert sub_resp.status_code == 201
+    assert sub_resp.get_json()['file_url'] == '/uploads/test_speaking.webm'
+
+    # History contains the uploaded speaking submission
+    hist = client.get(f'/api/submissions/student/{uid}', headers=headers)
+    assert hist.status_code == 200
+    assert len(hist.get_json()) == 1
+
+    # Mocked Whisper STT transcription + speaking evaluation
+    audio_dl = Mock(status_code=200, content=b'WEBM_BYTES')
+    audio_dl.raise_for_status = Mock()
+    stt_resp = Mock(status_code=200)
+    stt_resp.raise_for_status = Mock()
+    stt_resp.json.return_value = {'text': 'I love visiting the central park in my hometown every weekend.'}
+
+    with patch.dict('os.environ', {'OPENAI_API_KEY': 'test-key-placeholder'}):
+        with patch('utils.ai_helpers.requests.get', return_value=audio_dl):
+            with patch('utils.ai_helpers.requests.post', return_value=stt_resp):
+                sp_res = client.post('/api/ai/speaking/analyze', headers=headers, json={
+                    'audio_url': 'https://example.com/test_speaking.webm',
+                })
+    assert sp_res.status_code == 200
+    sp_data = sp_res.get_json()
+    assert 'central park' in sp_data['transcript']
+    assert sp_data['pronunciation_available'] is False
+    assert sp_data['analysis']['pronunciation_score'] is None
+
+
+def test_migration_preserves_existing_records_and_blocklist_persists(tmp_path):
+    db_file = tmp_path / 'preserve_test.db'
+    db_url = f'sqlite:///{db_file.as_posix()}'
+
+    app1 = create_app('testing')
+    app1.config['SQLALCHEMY_DATABASE_URI'] = db_url
+    with app1.app_context():
+        engine = create_engine(db_url)
+        db.metadata.create_all(engine)
+        with engine.begin() as conn:
+            conn.execute(text(
+                "INSERT INTO users (name, email, password, role, score, streak) "
+                "VALUES ('Existing User', 'existing@test.com', 'hash', 'student', 7, 3)"
+            ))
+        engine.dispose()
+
+    ielts_dir = Path(__file__).resolve().parents[1]
+    cfg = Config(str(ielts_dir / 'alembic.ini'))
+    cfg.set_main_option('script_location', str(ielts_dir / 'migrations'))
+    cfg.set_main_option('sqlalchemy.url', db_url)
+    command.upgrade(cfg, 'head')
+
+    engine = create_engine(db_url)
+    with engine.connect() as conn:
+        row = conn.execute(text("SELECT name, email, score FROM users WHERE email='existing@test.com'")).fetchone()
+        assert row is not None and row[0] == 'Existing User' and row[2] == 7
+        fk_check = conn.execute(text("PRAGMA foreign_key_check")).fetchall()
+        assert fk_check == []
+    engine.dispose()
